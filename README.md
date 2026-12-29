@@ -7,8 +7,8 @@ were looked up, not guessed.
 > **Status: playable from the first start to the last world.** All single-player modes, the garage, progress and saving work.
 > What is missing or different is listed in [`PORT_STATUS.md`](PORT_STATUS.md).
 
-This repository contains **code only**. Models, textures, sounds, tracks, texts and value tables are Rovio's and are not included
-(see [Getting the data](#getting-the-data)). Without them nothing here runs.
+This repository contains **code and plain values only** (weights, speeds, prices, limits, volumes). Models, textures, sounds, tracks, texts, effects, animations
+and layouts are Rovio's and are not included (see [Getting the data](#getting-the-data)). Without them nothing here runs.
 
 ## What is playable
 
@@ -44,7 +44,7 @@ challenges) → back to the board. Karts, coins, gems and progress are saved. Ne
 
 | Path | What |
 |---|---|
-| `roblox/src/` | the game: `ABG` (shared modules), `ABGClient`, `ABGServer`, `ABGFirst` (title picture) |
+| `roblox/src/` | the game: `ABG` (shared modules), `ABGClient`, `ABGServer`, `ABGFirst` (title picture); `ABG/Data` holds the values |
 | `roblox/templates/` | lists you fill with the numbers of your own uploads |
 | `roblox/studio/` | helpers for Roblox Studio: installer, whole races without drawing |
 | `tools/` | converters and research tools (Node.js, no packages needed) |
@@ -80,7 +80,7 @@ Whatever you make from it stays Rovio's. Keep uploads and the finished game priv
 - Look in the data and the code first; estimate only when they do not say.
 - Generated data is never edited by hand. The scripts that make it are in `tools/`.
 - Comments name the original function a rule was read from. What is not original is marked `DERIVED`, `RECREATED` or "ours".
-- Game files, decompiled code and everything converted from them are never committed.
+- Game files and decompiled code are never committed. Of what is converted from them, only plain values are.
 
 ## Credits
 
@@ -97,6 +97,6 @@ or endorsed by Rovio, Exient or Roblox. No game assets are included.
 
 Our own code is under the [MIT licence](LICENSE). The licence does **not** cover the three files named above and the patch, because
 angry-birds-go-rust has no licence at the time of writing (December 2026) and the rights in that part stay with its author. Nor does it cover anything of
-Angry Birds Go! itself, including whatever the tools make from your copy.
+Angry Birds Go! itself: we claim no rights in the values in `roblox/src/ABG/Data`, which were read from the game, or in whatever the tools make from your copy.
 
 If you hold rights in something here and want it changed or removed, please open an issue.

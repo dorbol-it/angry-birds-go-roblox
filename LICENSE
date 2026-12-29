@@ -29,4 +29,5 @@ This licence covers only the code written for this project. It does not cover:
    (https://github.com/omonkeyz/angry-birds-go-rust). The rights in that part
    stay with its author.
 2. Angry Birds Go! and its names, characters, artwork, sounds, texts and data,
-   which belong to Rovio Entertainment.
+   which belong to Rovio Entertainment. This includes the values in
+   roblox/src/ABG/Data, which were read from the game.

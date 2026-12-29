@@ -44,7 +44,7 @@ The first lines of every tool say how it is called.
 
 ## 4. Make the data modules
 
-Run the generators listed in [DATA.md](DATA.md). They write `roblox/src/ABG/Data`. The export programs of step 5 write `Models`.
+Run the generators listed in [DATA.md](DATA.md). They write `roblox/src/ABG/Data`. The modules with plain values are already there. The export programs of step 5 write `Models`.
 
 ## 5. Models, pictures, sounds
 

@@ -1,7 +1,11 @@
 # Data files and where they come from
 
-`roblox/src/ABG/Data` and `roblox/src/ABG/Models` are **not in the repository**, because they are converted from the original game.
-You make them from your own copy.
+The modules in `roblox/src/ABG/Data` and `roblox/src/ABG/Models` are converted from the original game.
+
+**In the repository** are only those with plain values: `Bodywork`, `Bosses`, `Challenges` (without its sentences), `Clouds`, `Karts`, `Look`, `Progression`, `Scoring`,
+`Shadows`, `Shaking`, `Sounds` (with 0 instead of the numbers of the uploaded sheets), `Surfaces` and `Tweakables`.
+
+**Everything else you make from your own copy:** texts, stories, credits, what stands where on the tracks, effects, animations, shapes, layouts, sprites.
 
 | File in `Data/` | Made by | From |
 |---|---|---|

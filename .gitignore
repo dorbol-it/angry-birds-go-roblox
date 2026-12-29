@@ -11,7 +11,20 @@
 !/roblox/src/
 !/roblox/studio/
 !/roblox/templates/
-/roblox/src/ABG/Data/
+/roblox/src/ABG/Data/*
+!/roblox/src/ABG/Data/Bodywork.luau
+!/roblox/src/ABG/Data/Bosses.luau
+!/roblox/src/ABG/Data/Challenges.luau
+!/roblox/src/ABG/Data/Clouds.luau
+!/roblox/src/ABG/Data/Karts.luau
+!/roblox/src/ABG/Data/Look.luau
+!/roblox/src/ABG/Data/Progression.luau
+!/roblox/src/ABG/Data/Scoring.luau
+!/roblox/src/ABG/Data/Shadows.luau
+!/roblox/src/ABG/Data/Shaking.luau
+!/roblox/src/ABG/Data/Sounds.luau
+!/roblox/src/ABG/Data/Surfaces.luau
+!/roblox/src/ABG/Data/Tweakables.luau
 /roblox/src/ABG/Models/
 
 *.apk

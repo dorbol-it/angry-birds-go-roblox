@@ -12,7 +12,15 @@ const walk = d => fs.readdirSync(ROOT + d, { withFileTypes: true }).flatMap(e =>
 
 if (fs.existsSync(OUT)) for (const n of fs.readdirSync(OUT)) if (n !== '.git') fs.rmSync(OUT + n, { recursive: true })
 
-// ---- the game: everything but Data and Models, which are made from the original files
+// ---- plain values (weights, prices, limits, volumes). Everything designed or written stays out: texts, stories, what stands where on a track, effects, animations, shapes, layouts
+const VALUES = ['Bodywork', 'Bosses', 'Challenges', 'Clouds', 'Karts', 'Look', 'Progression', 'Scoring', 'Shadows', 'Shaking', 'Sounds', 'Surfaces', 'Tweakables']
+for (const n of VALUES) {
+  let t = read(`roblox/src/ABG/Data/${n}.luau`)
+  if (n === 'Challenges') t = '-- The sentences of the game are left out here (text = ""); tools/gen_challenges.js writes them from your own copy.\n' + t.replace(/\btext = "(?:[^"\\]|\\.)*"/g, 'text = ""')
+  if (n === 'Sounds') t = t.replace(/S\.Ids = \{[^}]*\}/, m => m.replace(/= \d{9,}/g, '= 0'))
+  put(`roblox/src/ABG/Data/${n}.luau`, t)
+}
+// ---- the game: everything else but Data and Models, which are made from the original files
 for (const f of walk('roblox/src')) {
   if (/\/(Data|Models)\//.test(f)) continue
   let t = noIds(read(f))
@@ -63,9 +71,11 @@ const LOOK = [['asset number', /\b\d{11,16}\b/], ['mail address', /[\w.]+@(gmail
 for (const f of all) {
   const b = fs.readFileSync(OUT + f), s = b.toString('utf8'); size += b.length
   if (!/(\.(luau|js|ps1|rs|md|json|patch)|LICENSE|\.gitignore)$/.test(f)) bad.push(f + ': kind of file')
-  if (b.length > 130000) bad.push(f + ': ' + b.length + ' bytes')
+  const value = VALUES.some(n => f === `roblox/src/ABG/Data/${n}.luau`)
+  if (b.length > (value ? 200000 : 130000)) bad.push(f + ': ' + b.length + ' bytes')
   if (b.includes(0)) bad.push(f + ': binary')
-  if (/\/(Data|Models)\//.test(f)) bad.push(f + ': made from game data')
+  if (/\/(Data|Models)\//.test(f) && !value) bad.push(f + ': made from game data')
+  if (value && (s.replace(/--.*/g, '').match(/"[^"]*[a-z]+ [a-z]+ [a-z]+[^"]*"/gi) || []).length) bad.push(f + ': sentences')
   if (f !== 'tools/export_repo.js') for (const [n, r] of LOOK) if (r.test(s)) bad.push(`${f}: ${n}: ${s.match(r)[0].slice(0, 60)}`)
 }
 console.log(all.length, 'files', Math.round(size / 1024) + ' KB')
