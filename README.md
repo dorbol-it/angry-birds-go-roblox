@@ -159,7 +159,6 @@ Corrections, bug reports and better readings of the original are welcome. Please
 - **[angry-birds-go-rust](https://github.com/omonkeyz/angry-birds-go-rust) by omonkeyz**, used through [prezix's fork](https://github.com/prezix/angry-birds-go-rust),
   made this possible: its description of the file formats, its extractor `abgtool`, and its reading of the physics and the camera.
   `CarSim.luau`, `ChaseCam.luau` and `tools/kpx.js` are written from its code, and `tools/abgtool-extras/` builds on it.
-- **Direction, decisions and play-testing:** [dorbol-it](https://github.com/dorbol-it)
 - **Code:** written by Claude (Anthropic)
 - **The original game:** Rovio Entertainment and Exient
 
@@ -169,7 +168,4 @@ Angry Birds Go! and all its characters, names and artwork are © Rovio Entertain
 affiliated with or endorsed by Rovio, Exient or Roblox, and it contains no models, textures, sounds, tracks or texts of the game. Whatever the tools make
 from your copy stays Rovio's: keep your uploads and your place private.
 
-Our own code is under the [MIT licence](LICENSE). It does **not** cover `CarSim.luau`, `ChaseCam.luau`, `tools/kpx.js` and the patch for `abgtool`, because
-angry-birds-go-rust has no licence at the time of writing (December 2026). We claim no rights in the values and positions in `roblox/src/ABG/Data`, which were read from the game.
-
-If you hold rights in something here and want it changed or removed, please open an issue.
+This project is under the [MIT licence](LICENSE).
