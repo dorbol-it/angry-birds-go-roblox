@@ -26,7 +26,7 @@ and where a button sits.
 
 ## Features
 
-| | |
+| Part | What is there |
 |---|---|
 | **Tracks** | All 16 tracks of the 1.8.7 data in five worlds: Seedway, Rocky Road, Air, Stunt and Sub Zero |
 | **Modes** | Race, Time Boom, Fruit Splat, Versus, Champion Chase, Slalom, Jenga and the three intro races |
@@ -70,7 +70,7 @@ The full list of differences is in [PORT_STATUS.md](PORT_STATUS.md), the origin 
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
     A[Your copy of the game] --> B[abgtool + converters]
     B --> C[Models, pictures, sounds]
     B --> D[Data modules]
