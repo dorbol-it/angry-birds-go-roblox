@@ -1,102 +1,175 @@
-# Angry Birds Go! — Roblox port
+<div align="center">
 
-An unofficial port of **Angry Birds Go! 1.8.7** (Rovio, Exient XGS engine) to Roblox, written in Luau. It is built from the original's
-data files and native code (`libABK.so`) rather than made to look similar: how a kart grips, when an opponent brakes and where a button sits
-were looked up, not guessed.
+# Angry Birds Go! for Roblox
 
-> **Status: playable from the first start to the last world.** All single-player modes, the garage, progress and saving work.
-> What is missing or different is listed in [`PORT_STATUS.md`](PORT_STATUS.md).
+**An unofficial port of Angry Birds Go! 1.8.7 to Roblox, written in Luau**
 
-This repository contains **code and plain values only** (weights, speeds, prices, limits, volumes). Models, textures, sounds, tracks, texts, effects, animations
-and layouts are Rovio's and are not included (see [Getting the data](#getting-the-data)). Without them nothing here runs.
+[![Check](https://github.com/dorbol-it/angry-birds-go-roblox/actions/workflows/check.yml/badge.svg)](https://github.com/dorbol-it/angry-birds-go-roblox/actions/workflows/check.yml)
+![Status](https://img.shields.io/badge/status-playable-brightgreen)
+![Luau](https://img.shields.io/badge/game-Luau-00A2FF)
+![Node.js and Rust](https://img.shields.io/badge/tools-Node.js%20%7C%20Rust-444)
+[![Licence](https://img.shields.io/badge/licence-MIT%20(own%20code)-blue)](LICENSE)
 
-## What is playable
+[Features](#features) · [Status](#status) · [How it works](#how-it-works) · [Getting started](#getting-started) · [Documentation](#documentation) · [Legal](#legal)
 
-Start screen → map → garage (karts, upgrades, birds) → board with the events of a track → slingshot → race → results (stars, coins,
-challenges) → back to the board. Karts, coins, gems and progress are saved. New in this port: multiplayer with matchmaking and one against one.
+</div>
 
-| Controls | |
+---
+
+This project brings **Angry Birds Go! 1.8.7** (Rovio, Exient XGS engine) to Roblox. The game code is newly written in Luau. Its rules and
+numbers come from the original's data files and native library (`libABK.so`): how a kart grips, when an opponent brakes, what a champion does
+and where a button sits.
+
+> [!IMPORTANT]
+> **No game files are included.** The repository holds the code, the converters, and tables of plain values and positions. Models, textures,
+> sounds, tracks and texts belong to Rovio. To build the game you need your own copy of it.
+
+## Features
+
+| | |
 |---|---|
-| A / D or Left / Right | steer |
-| S or Down | brake |
-| Drag the kart and let go, or hold Space | slingshot |
-| Q | power of the bird |
-| R | back on the track |
-| P | pause |
-| Touch | drag the slingshot, press the left or right side to steer |
+| **Tracks** | All 16 tracks of the 1.8.7 data in five worlds: Seedway, Rocky Road, Air, Stunt and Sub Zero |
+| **Modes** | Race, Time Boom, Fruit Splat, Versus, Champion Chase, Slalom, Jenga and the three intro races |
+| **Karts and birds** | 81 kart models with their own values, 12 birds with their powers, 33 champion set-ups |
+| **Driving** | Own simulation at 60 fixed steps a second: suspension, grip per surface, slipstream, loops, gliding, walls, kart against kart |
+| **Damage** | Parts come loose and break off, damaged wheels pull to one side, repair, breakdown |
+| **Opponents** | Racing lines, target speeds, overtaking, side roads, use of powers |
+| **Progress** | Garage, showroom, upgrades, coins, gems, challenges, stars, story slideshows, first steps for new players, saving |
+| **Presentation** | Particle effects, moving scenery, skies, fog, sun flares, animated birds, music, engines, voices, photos taken during a race |
+| **Multiplayer** | New for this port: matchmaking for up to 8 karts with bots, one against one, leaderboard |
 
-## How complete is it
+### Controls
 
-| Area | State |
-|---|---|
-| Driving | done: own simulation at 60 steps a second (no Roblox vehicles) with suspension, grip, slipstream, loops, walls, damage |
-| Modes | done: Race, Time Boom, Fruit Splat, Versus, Champion Chase, Slalom, Jenga (first track) and the three intro races |
-| Birds and champions | done: twelve birds with their powers, 33 champion set-ups |
-| Opponents | done: racing lines, overtaking, side roads, catching up; a little help in the air is ours |
-| Menus | done: placed by the original's own layout code; daily event, codes and Telepods only open and do nothing |
-| Progress and economy | done; energy (cupcakes) is switched off |
-| Effects and scenery | done: particles, moving scenery, skies, fog, sun flares; two trains and a few moving parts are missing |
-| Sound | done: music, engines, surfaces, voices, crowd |
-| Multiplayer | made for Roblox: up to 8 karts with bots, one against one, leaderboard; hardly tested with real players |
-| Accounts, social networks, ads | left out |
+| Action | Keyboard and mouse | Touch |
+|---|---|---|
+| Slingshot | drag the kart and let go, or hold <kbd>Space</kbd> | drag and let go |
+| Steer | <kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd> | hold the left or right side of the screen |
+| Brake | <kbd>S</kbd> or <kbd>↓</kbd> | – |
+| Power of the bird | <kbd>Q</kbd> | power button |
+| Back on the track | <kbd>R</kbd> | – |
+| Pause | <kbd>P</kbd> | pause button |
+
+## Status
+
+Playable from the start screen to the last world.
+
+| Area | State | Notes |
+|---|:---:|---|
+| Driving, walls, damage | ✅ | damaged parts are simplified to one point on their springs |
+| Single-player modes | ✅ | two of the three Jenga tracks are in neither version used here |
+| Birds and champions | ✅ | |
+| Opponents | ✅ | a little help in the air on the sky tracks is ours |
+| Menus, progress, saving | ✅ | daily event, code entry and Telepod karts open, but do nothing |
+| Effects, scenery, sound | ✅ | two trains and a few moving parts are missing |
+| Multiplayer | 🟡 | works in Studio with several test players, not tested with a crowd |
+| Energy ("cupcakes") | ⏸️ | built, switched off: racing is free |
+| Ads, social networks, accounts, weekly tournament | ❌ | left out on purpose |
+
+The full list of differences is in [PORT_STATUS.md](PORT_STATUS.md), the origin of every part in [docs/PROVENANCE.md](docs/PROVENANCE.md).
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Your copy of the game] --> B[abgtool + converters]
+    B --> C[Models, pictures, sounds]
+    B --> D[Data modules]
+    C -->|upload to your account| E[Roblox place]
+    D --> E
+    F[Game code in this repository] --> E
+```
+
+Three ideas carry the project:
+
+- **The simulation keeps the original's units.** Positions become studs only when something is drawn, so original values work unchanged.
+- **The race does not know the screen.** `Race` and everything below it run without drawing, so whole races can be tested in seconds.
+- **The menus are computed, not placed by hand.** A small ARM interpreter in [`tools/armrun.js`](tools/armrun.js) runs the layout functions from *your*
+  copy of the native library, and the result is written down as a table. The game itself contains none of the original's code.
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) goes through the modules one by one.
 
 ## Repository layout
 
-| Path | What |
+```
+.
+├── roblox/
+│   ├── src/
+│   │   ├── ABG/            shared modules: simulation, race, view, menus, rules
+│   │   │   └── Data/       tables of values and positions read from the game
+│   │   ├── ABGClient/      the script that ties everything together on the device
+│   │   ├── ABGServer/      saving, shop, matchmaking, handing out tracks
+│   │   └── ABGFirst/       title picture while the game loads
+│   ├── studio/             helpers for Roblox Studio: installer, race tests
+│   └── templates/          lists for the numbers of your own uploads
+├── tools/                  converters and research tools (Node.js, no packages)
+│   └── abgtool-extras/     our Rust programs on top of abgtool, and a patch for 1.8.7
+├── docs/                   guides, see below
+└── PORT_STATUS.md          what works, what differs, what is missing
+```
+
+About 12,600 lines of Luau, 2,100 of JavaScript and 1,200 of Rust, without the data tables.
+
+## Getting started
+
+**Just reading?** Start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), then [`Race.luau`](roblox/src/ABG/Race.luau) and [`CarSim.luau`](roblox/src/ABG/CarSim.luau).
+
+**Building the game** needs:
+
+- Windows, [Node.js](https://nodejs.org) 20 or newer, [Rust](https://rustup.rs), [Git](https://git-scm.com) and Roblox Studio
+- the complete data of Angry Birds Go! **1.8.7** and the data of **2.9.2** (for a few things 1.8.7 lacks), from your own copy
+- a Roblox account to upload the converted files to
+
+```sh
+git clone https://github.com/dorbol-it/angry-birds-go-roblox.git
+cd angry-birds-go-roblox
+npm run check        # checks the tools, installs nothing
+```
+
+Then follow the guide:
+
+1. [Unpack and convert](docs/CONVERTING.md) your game files. Every command is listed.
+2. [Upload and assemble](docs/SETUP.md) the place in Roblox Studio.
+
+> [!NOTE]
+> This is a set of tools, not an installer. The conversion has been repeated from the original files with matching results; putting the place
+> together in Studio is done by hand.
+
+## Documentation
+
+| Document | What is in it |
 |---|---|
-| `roblox/src/` | the game: `ABG` (shared modules), `ABGClient`, `ABGServer`, `ABGFirst` (title picture); `ABG/Data` holds the values |
-| `roblox/templates/` | lists you fill with the numbers of your own uploads |
-| `roblox/studio/` | helpers for Roblox Studio: installer, whole races without drawing |
-| `tools/` | converters and research tools (Node.js, no packages needed) |
-| `tools/abgtool-extras/` | our additions to `abgtool` (Rust); `abgtool` itself is not included |
-| `PORT_STATUS.md` | what works, what differs, what is missing |
-| `docs/ARCHITECTURE.md` | how the code is built |
-| `docs/SETUP.md`, `docs/DATA.md` | building it with your own files; where every data module comes from |
-| `docs/PROBLEMS.md` | what went wrong on the way and how it was solved |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | how the code is built, the way through a race, every module |
+| [CONVERTING.md](docs/CONVERTING.md) | from the original files to models, pictures, sounds and data |
+| [SETUP.md](docs/SETUP.md) | uploading, the structure of the place, installing the code |
+| [DATA.md](docs/DATA.md) | every data module, who makes it and from what |
+| [TOOLS.md](docs/TOOLS.md) | every tool in one line |
+| [TESTING.md](docs/TESTING.md) | whole races without drawing, one kart with a log |
+| [GAME_DATA.md](docs/GAME_DATA.md) | what is in 1.8.7: tracks, modes, karts, characters, files |
+| [PROVENANCE.md](docs/PROVENANCE.md) | what is original, worked out or made by us |
+| [PROBLEMS.md](docs/PROBLEMS.md) | what went wrong on the way and what helped |
+| [FORMATS.md](https://github.com/omonkeyz/angry-birds-go-rust/blob/HEAD/FORMATS.md) (external) | the file formats of the engine, by omonkeyz |
 
-The file formats are described in [`FORMATS.md`](https://github.com/omonkeyz/angry-birds-go-rust/blob/HEAD/FORMATS.md) of angry-birds-go-rust.
+## Contributing
 
-## Building
-
-```
-node tools/pack_src.js roblox/src roblox/build/source.rbxm     # the code as one Studio model
-```
-
-That is the last step. Before it, the data has to be converted and uploaded: see [`docs/SETUP.md`](docs/SETUP.md). It is a set of tools,
-not an installer, and nobody has repeated it from zero yet. Expect to read code.
-
-## Getting the data
-
-You need your own legitimate copy of the game, unpacked next to the code (not distributed here):
-
-- `extracted/187/`: the complete data of 1.8.7, the version this port follows
-- `extracted/292/`: the data of 2.9.2, for the few things missing in 1.8.7
-- `source_187/lib/armeabi-v7a/libABK.so`: for the menu layouts and some tables
-
-Whatever you make from it stays Rovio's. Keep uploads and the finished game private.
-
-## Method
-
-- Look in the data and the code first; estimate only when they do not say.
-- Generated data is never edited by hand. The scripts that make it are in `tools/`.
-- Comments name the original function a rule was read from. What is not original is marked `DERIVED`, `RECREATED` or "ours".
-- Game files and decompiled code are never committed. Of what is converted from them, only plain values are.
+Corrections, bug reports and better readings of the original are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first: the most important rule is that
+**no game files** ever go into an issue, a commit or a pull request.
 
 ## Credits
 
 - **[angry-birds-go-rust](https://github.com/omonkeyz/angry-birds-go-rust) by omonkeyz**, used through [prezix's fork](https://github.com/prezix/angry-birds-go-rust),
   made this possible: its description of the file formats, its extractor `abgtool`, and its reading of the physics and the camera.
-  Three files here are written from its code: `roblox/src/ABG/CarSim.luau`, `roblox/src/ABG/ChaseCam.luau` and `tools/kpx.js`.
-  `tools/abgtool-extras/` holds a patch for `abgtool` and programs that build on it.
-- Written with the help of Claude (Anthropic).
+  `CarSim.luau`, `ChaseCam.luau` and `tools/kpx.js` are written from its code, and `tools/abgtool-extras/` builds on it.
+- **Direction, decisions and play-testing:** [dorbol-it](https://github.com/dorbol-it)
+- **Code:** written by Claude (Anthropic)
+- **The original game:** Rovio Entertainment and Exient
 
 ## Legal
 
-Angry Birds Go! is © Rovio Entertainment. This is an unofficial, non-commercial fan project for learning and preservation, not affiliated with
-or endorsed by Rovio, Exient or Roblox. No game assets are included.
+Angry Birds Go! and all its characters, names and artwork are © Rovio Entertainment. This is an unofficial fan project for learning and preservation. It is not
+affiliated with or endorsed by Rovio, Exient or Roblox, and it contains no models, textures, sounds, tracks or texts of the game. Whatever the tools make
+from your copy stays Rovio's: keep your uploads and your place private.
 
-Our own code is under the [MIT licence](LICENSE). The licence does **not** cover the three files named above and the patch, because
-angry-birds-go-rust has no licence at the time of writing (December 2026) and the rights in that part stay with its author. Nor does it cover anything of
-Angry Birds Go! itself: we claim no rights in the values in `roblox/src/ABG/Data`, which were read from the game, or in whatever the tools make from your copy.
+Our own code is under the [MIT licence](LICENSE). It does **not** cover `CarSim.luau`, `ChaseCam.luau`, `tools/kpx.js` and the patch for `abgtool`, because
+angry-birds-go-rust has no licence at the time of writing (December 2026). We claim no rights in the values and positions in `roblox/src/ABG/Data`, which were read from the game.
 
 If you hold rights in something here and want it changed or removed, please open an issue.

@@ -1,0 +1,18 @@
+name: Better reading of the original
+description: A value or rule of 1.8.7 that is different from the port
+labels: [accuracy]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Where in this repository?
+      placeholder: roblox/src/ABG/RaceAI.luau, function ...
+    validations:
+      required: true
+  - type: textarea
+    id: found
+    attributes:
+      label: What did you find, and where?
+      description: Name the file or function of the original. Describe it in your own words, do not paste decompiled code.
+    validations:
+      required: true

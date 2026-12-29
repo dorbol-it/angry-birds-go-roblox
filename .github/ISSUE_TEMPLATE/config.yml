@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Known differences and missing parts
+    url: https://github.com/dorbol-it/angry-birds-go-roblox/blob/main/PORT_STATUS.md
+    about: Please look here first.

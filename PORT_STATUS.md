@@ -42,4 +42,4 @@ They open and look right, but say "Not available yet": karts from Telepod toys, 
 
 - The whole game in one go as a new player.
 - Multiplayer with real people, and how the game runs on many different phones.
-- Building everything from zero with only this repository.
+- Putting the place together in Studio from zero with only this repository. The conversion of the original files has been repeated with matching results ([docs/CONVERTING.md](docs/CONVERTING.md)).

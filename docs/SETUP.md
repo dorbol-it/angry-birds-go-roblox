@@ -1,80 +1,79 @@
-# Building it with your own game files
+# Uploading and assembling the place
 
-You need your own legitimate copy of the game. This repository does not say where to find one; please do not open issues asking for files.
+This continues [CONVERTING.md](CONVERTING.md). At the end you have a private Roblox place with the whole game.
 
-**Be prepared:** these are the steps and tools that were used, in order. It is not one button, and nobody has repeated it from zero yet.
-Run everything from the root folder of the repository.
+## 1. Upload
 
-## 1. What you need
+Upload the converted files to **your own** account, with the [Assets API](https://create.roblox.com/docs/cloud/guides/usage-assets) or with Studio's importer. They are still Rovio's: keep the assets and the game **private**.
 
-- Windows, [Node.js](https://nodejs.org), [Rust](https://rustup.rs) with the C++ build tools, Roblox Studio
-- the game data of **1.8.7**, complete and unpacked. The app as it was in the store does not hold all tracks and karts; the game downloaded the rest.
-- the game data of **2.9.2** for the few things missing in 1.8.7
-- `libABK.so` of 1.8.7, for the menu layouts and some tables
+| Kind | Files | Limits (December 2026) |
+|---|---|---|
+| Models | `.glb` of tracks, karts, birds, props, effects, skies | 20 MB each; above about 5 MB many fail |
+| Images | `.png` of the menus, a few textures | smaller than 8000 x 8000 |
+| Audio | 11 sound sheets, 14 pieces of music | 100 uploads a month with ID check, 10 without |
 
-The folders the tools expect:
+Things worth knowing:
 
-```
-source_187/lib/armeabi-v7a/libABK.so
-extracted/187/     unpacked data of 1.8.7
-extracted/292/     unpacked data of 2.9.2
-converted/187/     xml/ and tex/ made from it
-converted/292/
-```
+- Write down name, number and checksum of every upload, so that nothing is uploaded twice.
+- Upload pictures as `Image`, not as `Decal`: a decal has another number than its picture.
+- Pictures of effects and skies are packed as small squares in a `.glb` (`fxtex.glb`, `look*.glb`). After inserting, read each number from the `TextureID` of its square.
+- Roblox can reject a file. Leave it out then; the game runs without single sounds.
 
-All of them, and everything made from them, are in `.gitignore`. Please leave it that way.
+## 2. Your numbers
 
-## 2. abgtool
+Copy the lists from `roblox/templates` to `roblox/src/ABG/Data` and fill them in:
 
-`abgtool` belongs to [angry-birds-go-rust](https://github.com/omonkeyz/angry-birds-go-rust) and is not included here.
+| File | What |
+|---|---|
+| `Images` | sheets of the menus and the font |
+| `FxTextures` | pictures of the effects |
+| `LookTextures` | six sides of every sky, dark edges, speed lines, flares, tyre marks |
+| `Places` | the two places, only for multiplayer |
+| `Store` | game passes and products, only for a shop |
 
-1. Download that project and copy its `abgtool` folder into the root folder of this repository.
-2. `git apply tools/abgtool-extras/abgtool-187.patch` teaches it what is different in 1.8.7. The patch fits the version of December 2026.
-3. Copy `tools/abgtool-extras/src/bin` into `abgtool/src/`, then move `abgtool` to `tools/abgtool`.
-4. Run `cargo build --release` in `tools/abgtool`.
+Three more places hold numbers: `MenuScene.luau` (sky and sea behind the menus), `ABGFirst/Splash.client.luau` (title picture), and `roblox/sound/ids.json`, from which `node tools/gen_sounds.js` writes `Data/Sounds`.
 
-## 3. Unpack and convert
-
-- `node tools/unpackall.js` unpacks every archive into `extracted/<version>`.
-- `abgtool xox-all` and `abgtool convert-all` turn the packed XML and the textures into `converted/<version>`.
-- `node tools/check_xal.js` compares the files with the game's own list, so you see what is missing.
-- `node tools/refcheck.js 187` lists files the data refers to but that do not exist.
-
-The first lines of every tool say how it is called.
-
-## 4. Make the data modules
-
-Run the generators listed in [DATA.md](DATA.md). They write `roblox/src/ABG/Data`. The modules with plain values are already there. The export programs of step 5 write `Models`.
-
-## 5. Models, pictures, sounds
-
-- Tracks, karts, birds and props: the programs of `abgtool-extras` write `.glb` files and matching model modules.
-- `sheets.js` (menu pictures and font), `gen_fx.js` (effects), `gen_look.js` (skies, lights), `sound_sheets.js` (short sounds joined into long ones),
-  `gen_birdtex.js`, `gen_outlines.js` and `gen_shadows.js` do the rest.
-- Upload the results to your own Roblox account. They are still Rovio's: keep the assets and the game **private**.
-- Fill the lists in `roblox/templates` with your asset numbers and save them to `roblox/src/ABG/Data`.
-
-`MenuScene.luau` (sky and sea) and `ABGFirst/Splash.client.luau` (title picture) need picture numbers too: they are 0 here.
-
-## 6. The place in Studio
+## 3. The place
 
 | Where | What |
 |---|---|
-| `ReplicatedStorage.Props` | karts (`kart_*`), `birds`, `menu`, `items`, `blocks`, `pickups`, `extras`, `modes`, `champs`, `fx`, `slingshot`, `shadows`, `scenery`, `moving`, `jenga` |
-| `ReplicatedStorage.Tracks` | one folder `<track>_data` per track, packed with `tools/pack_data.js` |
+| `ReplicatedStorage.ABG` | the code, with `Data` and `Models` |
+| `ReplicatedStorage.Props` | one model or folder each: every kart (`kart_*`), `birds`, `menu`, `items`, `blocks`, `pickups`, `extras`, `modes`, `champs`, `fx`, `slingshot`, `shadows`, `scenery`, `moving`, `jenga` |
+| `ReplicatedStorage.Tracks` | one folder `<track>_data` per track, made by `tools/pack_data.js` |
 | `ReplicatedStorage.BirdAnims` | animation modules of the birds |
-| `ServerStorage.TrackModels` | the track models; the server sends the one that is needed |
+| `ServerStorage.TrackModels` | the track models; the server hands out the one that is needed |
 
-The code: run `node tools/pack_src.js roblox/src roblox/build/source.rbxm` and insert the file as `ServerStorage.src`. Its folders belong here:
-`ABG` in ReplicatedStorage, the scripts of `ABGServer` in ServerScriptService, `Drive` in StarterPlayerScripts, `Splash` in ReplicatedFirst.
-Move them by hand the first time; later `roblox/studio/InstallSrc.luau` replaces the old ones.
+Rules for the models:
 
-Turn on "Allow Mesh / Image APIs" in the game's security settings, otherwise water and flags stand still.
+- **Tracks** have to stand exactly where the `.glb` says, otherwise picture and collision do not match. Studio may turn or shift an inserted model: compare a few pieces with the positions in the file.
+  Set `Anchored`, no collision, no shadow, `DoubleSided`.
+- **Everything else** can stand anywhere, the code places copies. Meshes are found by name, so keep the names.
+- **Outlines** of karts are black and have no texture.
+- Pieces in joined files are called `<model>__<mesh>` and go into the model of that name.
 
-## Testing without driving yourself
+Lighting is flat, because the light of the original is painted into its models: `Ambient` and `OutdoorAmbient` white, `Brightness` 0, no `GlobalShadows`, both environment scales 0, `ExposureCompensation` 0.58, a `ColorGradingEffect` with the
+tonemapper preset `Retro`. `Players.CharacterAutoLoads` is off, `Workspace.FallenPartsDestroyHeight` is -50000.
 
-- `roblox/studio/TrackTest.luau`: whole races on any tracks, without drawing.
-- `roblox/studio/SafeTest.luau`: the same, but no loop can hang Studio.
-- `roblox/studio/Solo.luau`: one kart alone, with a log.
+## 4. The code
 
-Simulated races leave a lot of memory behind in Studio. Close the place and open it again after about a dozen.
+```powershell
+node tools/pack_src.js roblox/src roblox/build/source.rbxm
+```
+
+Insert the file as `ServerStorage.src`. The first time, move its folders by hand:
+
+| From | To |
+|---|---|
+| `ABG` | `ReplicatedStorage` |
+| the scripts in `ABGServer` | `ServerScriptService` |
+| `ABGClient.Drive` | `StarterPlayer.StarterPlayerScripts` |
+| `ABGFirst.Splash` | `ReplicatedFirst` |
+
+Later, `roblox/studio/InstallSrc.luau` replaces the old code with the new.
+
+## 5. Game settings
+
+- Security: turn on **Allow Mesh / Image APIs**, otherwise water and flags stand still, and **Enable Studio Access to API Services**, otherwise nothing is saved in Studio.
+- Multiplayer: a second place in the same game with the same content, up to 8 players per server; the first place gets 1 player per server. Put both numbers into `Data/Places`.
+
+Continue with [TESTING.md](TESTING.md).

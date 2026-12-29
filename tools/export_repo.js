@@ -12,8 +12,8 @@ const walk = d => fs.readdirSync(ROOT + d, { withFileTypes: true }).flatMap(e =>
 
 if (fs.existsSync(OUT)) for (const n of fs.readdirSync(OUT)) if (n !== '.git') fs.rmSync(OUT + n, { recursive: true })
 
-// ---- plain values (weights, prices, limits, volumes). Everything designed or written stays out: texts, stories, what stands where on a track, effects, animations, shapes, layouts
-const VALUES = ['Bodywork', 'Bosses', 'Challenges', 'Clouds', 'Karts', 'Look', 'Progression', 'Scoring', 'Shadows', 'Shaking', 'Sounds', 'Surfaces', 'Tweakables']
+// ---- plain values and positions (weights, prices, volumes, cameras, lamps, where a picture lies on its sheet). What is written or designed stays out: texts, stories, events, effects, animations, shapes, layouts
+const VALUES = ['Bodywork', 'Bosses', 'Challenges', 'Clouds', 'Glyphs', 'JengaTowers', 'Karts', 'Lights', 'Look', 'MenuPoints', 'Moving', 'PhotoPoints', 'Progression', 'Scoring', 'Shadows', 'Shaking', 'Sounds', 'Sprites', 'Surfaces', 'Tweakables']
 for (const n of VALUES) {
   let t = read(`roblox/src/ABG/Data/${n}.luau`)
   if (n === 'Challenges') t = '-- The sentences of the game are left out here (text = ""); tools/gen_challenges.js writes them from your own copy.\n' + t.replace(/\btext = "(?:[^"\\]|\\.)*"/g, 'text = ""')
@@ -36,12 +36,11 @@ for (const n of ['Images', 'FxTextures', 'LookTextures', 'Places', 'Store']) {
   put(`roblox/templates/${n}.luau`, `-- Template: put your own numbers here and save it as roblox/src/ABG/Data/${n}.luau\n` + t)
 }
 // ---- tools. Left out: what belongs to one particular download
-const SKIP = /^(decrypt_datasave|dex|dex_fold|obb_compare|cams)\.js$/
+const SKIP = /^(decrypt_datasave|dex_fold)\.js$/
 for (const n of fs.readdirSync(ROOT + 'tools')) {
   if (!/\.(js|ps1|luau|json)$/.test(n) || SKIP.test(n)) continue
   let t = read('tools/' + n)
-  if (n !== 'export_repo.js') t = noIds(t).replace("process.chdir('C:/projects/angryb');", '').replace("require('C:/projects/angryb/tools/png.js')", "require('./png.js')")
-    .replace("'C:/projects/angryb/roblox/karts/'", "'roblox/karts/'").replace('$root="C:\\projects\\angryb"', '$root=(Split-Path $PSScriptRoot -Parent)')
+  if (n !== 'export_repo.js') t = noIds(t)
   put('tools/' + n, n === 'export_repo.js' ? t : plain(t))
 }
 // ---- abgtool is not ours: only our additions, and our changes as a patch
@@ -67,16 +66,16 @@ put('docs/PROBLEMS.md', p)
 // ---- the check
 const all = [], bad = []; let size = 0
 ;(function w(d) { for (const e of fs.readdirSync(OUT + d, { withFileTypes: true })) if (e.name !== '.git') e.isDirectory() ? w(d + e.name + '/') : all.push(d + e.name) })('')
-const LOOK = [['asset number', /\b\d{11,16}\b/], ['mail address', /[\w.]+@(gmail|outlook|hotmail|icloud|yahoo)\.\w+/i], ['folder of a computer', /C:[\\/]+(Users|projects)/i], ['key', /ghp_\w{10}|github_pat_\w{10}|_\|WARNING:-DO-NOT-SHARE/], ['packed data', /[A-Za-z0-9+/]{300,}/]]
+const LOOK = [['asset number', /(?<![\d.])\d{11,16}\b/], ['mail address', /[\w.]+@(gmail|outlook|hotmail|icloud|yahoo)\.\w+/i], ['folder of a computer', /C:[\\/]+(Users|projects)/i], ['key', /ghp_\w{10}|github_pat_\w{10}|_\|WARNING:-DO-NOT-SHARE/], ['packed data', /[A-Za-z0-9+/]{300,}/]]
 for (const f of all) {
   const b = fs.readFileSync(OUT + f), s = b.toString('utf8'); size += b.length
-  if (!/(\.(luau|js|ps1|rs|md|json|patch)|LICENSE|\.gitignore)$/.test(f)) bad.push(f + ': kind of file')
+  if (!/(\.(luau|js|ps1|rs|md|json|yml|patch)|LICENSE|\.gitignore|\.gitattributes|\.editorconfig)$/.test(f)) bad.push(f + ': kind of file')
   const value = VALUES.some(n => f === `roblox/src/ABG/Data/${n}.luau`)
   if (b.length > (value ? 200000 : 130000)) bad.push(f + ': ' + b.length + ' bytes')
   if (b.includes(0)) bad.push(f + ': binary')
   if (/\/(Data|Models)\//.test(f) && !value) bad.push(f + ': made from game data')
   if (value && (s.replace(/--.*/g, '').match(/"[^"]*[a-z]+ [a-z]+ [a-z]+[^"]*"/gi) || []).length) bad.push(f + ': sentences')
-  if (f !== 'tools/export_repo.js') for (const [n, r] of LOOK) if (r.test(s)) bad.push(`${f}: ${n}: ${s.match(r)[0].slice(0, 60)}`)
+  if (!/tools\/(export|check)_repo\.js$/.test(f)) for (const [n, r] of LOOK) if (r.test(s)) bad.push(`${f}: ${n}: ${s.match(r)[0].slice(0, 60)}`)
 }
 console.log(all.length, 'files', Math.round(size / 1024) + ' KB')
 if (bad.length) { console.log('NOT CLEAN\n' + bad.join('\n')); process.exit(1) }

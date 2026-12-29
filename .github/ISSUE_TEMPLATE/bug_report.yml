@@ -1,0 +1,32 @@
+name: Something is wrong
+description: The port or a tool does not do what it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please do not attach files, pictures or code of the original game, and do not ask where to find it.
+  - type: dropdown
+    id: part
+    attributes:
+      label: What is it about?
+      options: [Driving, Opponents, A mode or a bird, Menus and progress, Picture and effects, Sound, Multiplayer, Converters and tools, Documentation]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens?
+      description: For driving, name the track (for example theme004/run003), the kart, and roughly where.
+    validations:
+      required: true
+  - type: textarea
+    id: original
+    attributes:
+      label: What does the original do?
+      description: If you know the file or function it comes from, say so.
+  - type: textarea
+    id: more
+    attributes:
+      label: Messages and versions
+      description: Output of the tool or of Studio, versions of Windows, Node.js and Rust.
+      render: text

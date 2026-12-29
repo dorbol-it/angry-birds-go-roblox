@@ -1,8 +1,7 @@
 // A sharp texture for the race coin: node tools/coin_tex.js   (output: roblox/props/items/coin_256.png)
 // The original envobjects/coin texture is only 32x32 (1.8.7 and 2.9.2). The same bird face exists at 128x128 for the spinning coin of the
 // menus (effects/fx_mesh/vfx_currencycoin_fe). This puts that face where the 32x32 one is, so the original coin model fits unchanged.
-const fs = require('fs'), zlib = require('zlib'), src = fs.readFileSync(__dirname + '/sheets.js', 'utf8');
-const { readPng, writePng } = new Function('fs', 'zlib', src.slice(src.indexOf('function readPng'), src.indexOf('function pack(')) + ';return {readPng,writePng}')(fs, zlib);
+const { readPng, writePng } = require('./png.js');
 const old = readPng('converted/187/tex/envobjects/coin.png'), fe = readPng('converted/187/tex/effects/fx_mesh/vfx_currencycoin_fe.png'), S = 256, p = Buffer.alloc(S * S * 4);
 const cub = t => { t = Math.abs(t); return t < 1 ? 1.5 * t ** 3 - 2.5 * t * t + 1 : t < 2 ? -0.5 * t ** 3 + 2.5 * t * t - 4 * t + 2 : 0; };
 const at = (im, x, y) => { const X = Math.floor(x), Y = Math.floor(y), r = [0, 0, 0]; for (let j = -1; j < 3; j++) for (let i = -1; i < 3; i++) { const w = cub(x - X - i) * cub(y - Y - j), o = (Math.max(0, Math.min(im.H - 1, Y + j)) * im.W + Math.max(0, Math.min(im.W - 1, X + i))) * 4; for (let k = 0; k < 3; k++) r[k] += im.p[o + k] * w; } return r; };
