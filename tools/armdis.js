@@ -1,0 +1,38 @@
+// Small ARM (A32 + VFP single) disassembler for the 1.8.7 libABK.so, enough to read game functions.
+// node armdis.js <function name regex> [max functions]
+const fs = require('fs'), d = fs.readFileSync(__dirname + '/../source_187/lib/armeabi-v7a/libABK.so'), u = o => d.readUInt32LE(o), h = o => d.readUInt16LE(o);
+const sh = u(32), sz = h(46), sec = []; for (let i = 0; i < h(48); i++) { const o = sh + i * sz; sec.push({ type: u(o + 4), addr: u(o + 12), off: u(o + 16), size: u(o + 20), link: u(o + 24) }); }
+const off = a => { for (const s of sec) if (s.addr && s.type !== 8 && a >= s.addr && a < s.addr + s.size) return a - s.addr + s.off; return -1; };
+const st = sec.find(s => s.type === 2), sr = sec[st.link], F = [], by = new Map();
+for (let o = st.off; o < st.off + st.size; o += 16) { const v = u(o + 4), n = sr.off + u(o); if (!v) continue; const name = d.toString('latin1', n, d.indexOf(0, n)); if (name[0] === '$' || !name) continue; if ((d[o + 12] & 15) === 2) F.push({ a: v & ~1, size: u(o + 8), name }); if (!by.has(v & ~1)) by.set(v & ~1, name); }
+// plt -> name via .rel.plt is skipped: such calls print as addresses
+const R = i => ['r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9', 'sl', 'fp', 'ip', 'sp', 'lr', 'pc'][i], CC = ['eq', 'ne', 'cs', 'cc', 'mi', 'pl', 'vs', 'vc', 'hi', 'ls', 'ge', 'lt', 'gt', 'le', '', '?'], SH = ['lsl', 'lsr', 'asr', 'ror'];
+const regs = m => '{' + Array.from({ length: 16 }, (_, i) => m >> i & 1 ? R(i) : '').filter(Boolean).join(',') + '}';
+const f32 = v => { const b = Buffer.alloc(4); b.writeUInt32LE(v >>> 0); return +b.readFloatLE(0).toPrecision(7); };
+const imm8 = v => { const s = v >> 7 ? -1 : 1, e = (v >> 4 & 7) ^ 4, m = v & 15; return s * (1 + m / 16) * 2 ** (e - 3); };
+const DP = ['and', 'eor', 'sub', 'rsb', 'add', 'adc', 'sbc', 'rsc', 'tst', 'teq', 'cmp', 'cmn', 'orr', 'mov', 'bic', 'mvn'];
+function one(w, a) {
+  const c = CC[w >>> 28], rn = w >> 16 & 15, rd = w >> 12 & 15, rm = w & 15, t = w >> 25 & 7;
+  const op2 = () => { if (w >> 25 & 1) { const r = (w >> 8 & 15) * 2, v = w & 255; return '#' + ((r ? (v >>> r | v << 32 - r) : v) >>> 0); } const ty = w >> 5 & 3; if (w >> 4 & 1) return `${R(rm)}, ${SH[ty]} ${R(w >> 8 & 15)}`; const n = w >> 7 & 31; return n || ty ? `${R(rm)}, ${SH[ty]} #${n}` : R(rm); };
+  if (w >>> 28 === 15) return 'neon/uncond ' + (w >>> 0).toString(16);
+  if (t === 5) { const T = a + 8 + ((w & 0xffffff) << 8 >> 6); return `b${w >> 24 & 1 ? 'l' : ''}${c} ${T.toString(16)}${by.has(T) ? ' <' + by.get(T) + '>' : ''}`; }
+  if (t === 4) return `${w >> 20 & 1 ? 'ldm' : 'stm'}${c}${w >> 24 & 1 ? 'b' : 'a'} ${R(rn)}${w >> 21 & 1 ? '!' : ''}, ${regs(w & 65535)}`;
+  const cp = w >> 8 & 15;
+  if ((t === 6 || t === 7) && (cp === 10 || cp === 11)) {
+    const dbl = cp === 11, p = dbl ? 'd' : 's', D = w >> 22 & 1, N = w >> 7 & 1, M = w >> 5 & 1, V = (x, b) => p + (dbl ? b << 4 | x : x << 1 | b), sd = V(rd, D), sn = V(rn, N), sm = V(rm, M);
+    if (t === 6) { const n = (w & 255) * 4, up = w >> 23 & 1, L = w >> 20 & 1; if ((w >> 21 & 15) === 2 && !(w >> 24 & 1) && !up) return `vmov${c} ${L ? R(rd) + ',' + R(rn) + ' <- d' + rm : 'd' + rm + ' <- ' + R(rd) + ',' + R(rn)}`; if (w >> 24 & 1 && !(w >> 21 & 1)) { if (rn === 15) { const A = a + 8 + (up ? n : -n), o = off(A); return `vldr${c} ${sd}, =${dbl ? d.readDoubleLE(o) : f32(u(o))}`; } return `v${L ? 'ldr' : 'str'}${c} ${sd}, [${R(rn)}, #${up ? '' : '-'}${n ? '0x' + n.toString(16) : 0}]`; } return `v${L ? 'ldm' : 'stm'}${c} ${R(rn)}${w >> 21 & 1 ? '!' : ''}, ${sd} x${w & 255}`; }
+    if (w >> 4 & 1) { if (!dbl && !(w >> 21 & 7)) return w >> 20 & 1 ? `vmov${c} ${R(rd)}, s${rn << 1 | N}` : `vmov${c} s${rn << 1 | N}, ${R(rd)}`; if ((w >> 20 & 15) === 15) return `vmrs${c} ${rd === 15 ? 'flags' : R(rd)}`; return `vmov?${c} ${(w >>> 0).toString(16)}`; }
+    const o = w >> 20 & 11 | w >> 21 & 0, k = (w >> 23 & 1) << 2 | w >> 20 & 3, s = w >> 6 & 1;
+    if (k === 0) return `v${s ? 'mls' : 'mla'}${c} ${sd}, ${sn}, ${sm}`; if (k === 1) return `v${s ? 'nmla' : 'nmls'}${c} ${sd}, ${sn}, ${sm}`; if (k === 2) return `v${s ? 'nmul' : 'mul'}${c} ${sd}, ${sn}, ${sm}`; if (k === 3) return `v${s ? 'sub' : 'add'}${c} ${sd}, ${sn}, ${sm}`; if (k === 4) return `vdiv${c} ${sd}, ${sn}, ${sm}`;
+    if (k === 7) { if (!s) return `vmov${c} ${sd}, #${imm8(rn << 4 | rm)}`; const e = rn, b7 = w >> 7 & 1; if (e === 0) return `v${b7 ? 'abs' : 'mov'}${c} ${sd}, ${sm}`; if (e === 1) return `v${b7 ? 'sqrt' : 'neg'}${c} ${sd}, ${sm}`; if (e === 4) return `vcmp${c} ${sd}, ${sm}`; if (e === 5) return `vcmp${c} ${sd}, #0`; if (e === 7) return `vcvt${c} ${dbl ? 's' + (rd << 1 | D) + ', ' + sm + ' (f32<-f64)' : 'd' + (D << 4 | rd) + ', ' + sm + ' (f64<-f32)'}`; if (e === 8) return `vcvt${c} ${sd}, s${rm << 1 | M} (float<-${b7 ? 's' : 'u'}32)`; if (e >= 12) return `vcvt${c} s${rd << 1 | D}, ${sm} (${e & 1 ? 's' : 'u'}32<-float)`; }
+    return 'vfp? ' + (w >>> 0).toString(16);
+  }
+  if (t === 2 || (t === 3 && !(w >> 4 & 1))) { const L = w >> 20 & 1, B = w >> 22 & 1 ? 'b' : '', U = w >> 23 & 1 ? '' : '-', P = w >> 24 & 1, W = w >> 21 & 1; let x; if (t === 2) { const n = w & 4095; if (rn === 15 && P) { const A = a + 8 + (U ? -n : n), o = off(A); return `${L ? 'ldr' : 'str'}${B}${c} ${R(rd)}, =0x${u(o).toString(16)} (${f32(u(o))})`; } x = n ? `#${U}0x${n.toString(16)}` : ''; } else { const n = w >> 7 & 31; x = U + R(rm) + (n ? `, ${SH[w >> 5 & 3]} #${n}` : ''); } return `${L ? 'ldr' : 'str'}${B}${c} ${R(rd)}, ${P ? `[${R(rn)}${x ? ', ' + x : ''}]${W ? '!' : ''}` : `[${R(rn)}], ${x}`}`; }
+  if (t === 3) { const m = w >> 20 & 31; if ((m & 0x1e) === 0x1a) return `sbfx${c} ${R(rd)}, ${R(rm)}, #${w >> 7 & 31}, #${(w >> 16 & 31) + 1}`; if ((m & 0x1e) === 0x1e) return `ubfx${c} ${R(rd)}, ${R(rm)}, #${w >> 7 & 31}, #${(w >> 16 & 31) + 1}`; if ((w >> 4 & 15) === 7) return `ext${m & 15}${c} ${R(rd)}, ${R(rn)}, ${R(rm)}`; return 'media ' + (w >>> 0).toString(16); }
+  if (t === 0 && (w & 0x90) === 0x90) { if ((w >> 5 & 3) === 0) { const m = w >> 21 & 15; return ['mul', 'mla', 'umaal', 'mls', 'umull', 'umlal', 'smull', 'smlal'][m] ? `${['mul', 'mla', 'umaal', 'mls', 'umull', 'umlal', 'smull', 'smlal'][m]}${c} ${R(rn)}, ${R(rm)}, ${R(w >> 8 & 15)}, ${R(rd)}` : 'sync ' + (w >>> 0).toString(16); } const L = w >> 20 & 1, k = (w >> 5 & 3), n = L ? ['', 'ldrh', 'ldrsb', 'ldrsh'][k] : ['', 'strh', 'ldrd', 'strd'][k], x = w >> 22 & 1 ? '#' + (w >> 23 & 1 ? '' : '-') + (w >> 4 & 0xf0 | w & 15) : (w >> 23 & 1 ? '' : '-') + R(rm); return `${n}${c} ${R(rd)}, [${R(rn)}, ${x}]${w >> 21 & 1 ? '!' : ''}`; }
+  const o = w >> 21 & 15, S = w >> 20 & 1;
+  if (!S && o >= 8 && o <= 11) { if (t === 1) { const v = rn << 12 | w & 4095; if (o === 8) return `movw${c} ${R(rd)}, #0x${v.toString(16)}`; if (o === 10) return `movt${c} ${R(rd)}, #0x${v.toString(16)}  (hi ${f32(v << 16)})`; return 'hint'; } if ((w >> 4 & 15) === 1 && o === 9) return `bx${c} ${R(rm)}`; if ((w >> 4 & 15) === 3 && o === 9) return `blx${c} ${R(rm)}`; if ((w >> 4 & 15) === 1) return `clz${c} ${R(rd)}, ${R(rm)}`; return 'misc ' + (w >>> 0).toString(16); }
+  if (o === 13 || o === 15) return `${DP[o]}${S ? 's' : ''}${c} ${R(rd)}, ${op2()}`; if (o >= 8 && o <= 11) return `${DP[o]}${c} ${R(rn)}, ${op2()}`; return `${DP[o]}${S ? 's' : ''}${c} ${R(rd)}, ${R(rn)}, ${op2()}`;
+}
+module.exports = { F, by, off, u, d, one, f32 };
+if (require.main === module) { const re = new RegExp(process.argv[2]), seen = new Set(); let k = 0; for (const f of F) if (re.test(f.name) && !seen.has(f.a) && k++ < +(process.argv[3] || 5)) { seen.add(f.a); console.log(`\n### ${f.name} ${f.a.toString(16)} size ${f.size}`); for (let a = f.a; a < f.a + f.size; a += 4) console.log(a.toString(16) + ': ' + one(u(off(a)), a)); } }

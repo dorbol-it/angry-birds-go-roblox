@@ -1,0 +1,589 @@
+diff --git a/abgtool/src/kpx.rs b/abgtool/src/kpx.rs
+index 273863c..ecfe9ca 100644
+--- a/abgtool/src/kpx.rs
++++ b/abgtool/src/kpx.rs
+@@ -49,141 +49,4 @@ fn cstr_at(data: &[u8], at: usize) -> Result<String, String> {
+ }
+ 
+-/// Version 0x41 layout (cargeom.pak): a directory table at 0x40 followed by a flat
+-/// file table. Directory k is described by a 32-byte tuple
+-/// `(0, file_count_k, name_offset_{k+1}, first_file_{k+1})`; directory 0 starts at
+-/// name 0 / file 0 and the final tuple is only 16 bytes long. The flat table has
+-/// 32-byte records: `name u64, size u32, offset u32, flag u32, mtime u32, csize u64`.
+-fn parse_v64(data: &[u8]) -> Result<Vec<Entry>, String> {
+-    let count = u32_at(data, 8)? as usize;
+-    let mut dirs: Vec<(u64, usize, usize)> = Vec::new(); // (name offset, first file, file count)
+-    let (mut name_offset, mut first) = (0u64, 0usize);
+-    let mut k = 0usize;
+-    loop {
+-        let record = 0x40 + 32 * k;
+-        let files_here = u64_at(data, record + 8)? as usize;
+-        dirs.push((name_offset, first, files_here));
+-        first += files_here;
+-        if first >= count {
+-            break;
+-        }
+-        name_offset = u64_at(data, record + 16)?;
+-        if u64_at(data, record + 24)? as usize != first {
+-            return Err("kpx: directory table does not tile the file table".into());
+-        }
+-        k += 1;
+-    }
+-    if first != count {
+-        return Err(format!(
+-            "kpx: directories cover {first} files, header says {count}"
+-        ));
+-    }
+-    let file_table = 0x40 + 32 * k + 16;
+-    let names_start = file_table + 32 * count;
+-
+-    let mut entries = Vec::with_capacity(count);
+-    for (dir_name_offset, first_file, file_count) in dirs {
+-        let dir_name = cstr_at(data, names_start + dir_name_offset as usize)?;
+-        for index in first_file..first_file + file_count {
+-            let record = file_table + 32 * index;
+-            let file_name = cstr_at(data, names_start + u64_at(data, record)? as usize)?;
+-            entries.push(Entry {
+-                name: format!("{dir_name}/{file_name}"),
+-                size: u32_at(data, record + 8)? as usize,
+-                offset: u32_at(data, record + 12)? as usize,
+-                compressed: u32_at(data, record + 16)? == 1,
+-                compressed_size: u64_at(data, record + 24)? as usize,
+-                lz4: false,
+-            });
+-        }
+-    }
+-    Ok(entries)
+-}
+-
+-/// Archives from the 2.9.1 build: magic byte 2, header 0x34 bytes, then 32-byte records laid out like version 1.
+-/// Directory records (offset 0) may come first: the first record's size is the number of files at the root and each
+-/// directory's compressed-size field is its file count; files follow in order: root files, then each directory's files.
+-fn parse_v2(data: &[u8]) -> Result<Vec<Entry>, String> {
+-    const RECORDS: usize = 0x34;
+-    let names_size = u32_at(data, 12)? as usize;
+-    // the first non-zero data offset marks where the entry data (and so the end of the name table) begins
+-    let mut data_start = None;
+-    for k in 0..4096 {
+-        let offset = u32_at(data, RECORDS + 32 * k + 12)? as usize;
+-        if offset != 0 {
+-            data_start = Some(offset);
+-            break;
+-        }
+-    }
+-    let data_start = data_start.ok_or("kpx: no entry data")?;
+-    let names_start = data_start
+-        .checked_sub((names_size + 3) & !3)
+-        .ok_or("kpx: name table larger than the data offset")?;
+-    if names_start < RECORDS || (names_start - RECORDS) % 32 != 0 {
+-        return Err(format!(
+-            "kpx: record table does not end on a record boundary (names at 0x{names_start:X})"
+-        ));
+-    }
+-    let records = (names_start - RECORDS) / 32;
+-
+-    struct Rec {
+-        name: String,
+-        size: usize,
+-        offset: usize,
+-        compressed: bool,
+-        compressed_size: usize,
+-    }
+-    let mut dirs: Vec<(String, usize)> = Vec::new();
+-    let mut files: Vec<Rec> = Vec::new();
+-    for k in 0..records {
+-        let r = RECORDS + 32 * k;
+-        let name = cstr_at(data, names_start + u32_at(data, r)? as usize)?;
+-        let (size, offset) = (
+-            u32_at(data, r + 8)? as usize,
+-            u32_at(data, r + 12)? as usize,
+-        );
+-        if offset == 0 {
+-            dirs.push((name, u32_at(data, r + 24)? as usize));
+-        } else {
+-            files.push(Rec {
+-                name,
+-                size,
+-                offset,
+-                compressed: u32_at(data, r + 16)? == 1,
+-                compressed_size: u32_at(data, r + 24)? as usize,
+-            });
+-        }
+-    }
+-    let in_dirs: usize = dirs.iter().map(|d| d.1).sum();
+-    let root = files
+-        .len()
+-        .checked_sub(in_dirs)
+-        .ok_or("kpx: directories hold more files than exist")?;
+-    let mut out = Vec::with_capacity(files.len());
+-    let mut files = files.into_iter();
+-    for rec in files.by_ref().take(root) {
+-        out.push(Entry {
+-            name: rec.name,
+-            size: rec.size,
+-            offset: rec.offset,
+-            compressed: rec.compressed,
+-            compressed_size: rec.compressed_size,
+-            lz4: false,
+-        });
+-    }
+-    for (dir, count) in dirs {
+-        for rec in files.by_ref().take(count) {
+-            out.push(Entry {
+-                name: format!("{dir}/{}", rec.name),
+-                size: rec.size,
+-                offset: rec.offset,
+-                compressed: rec.compressed,
+-                compressed_size: rec.compressed_size,
+-                lz4: false,
+-            });
+-        }
+-    }
+-    Ok(out)
+-}
+-
+ pub fn parse(data: &[u8]) -> Result<Vec<Entry>, String> {
+     let mut entries = parse_any(data)?;
+@@ -197,40 +60,50 @@ pub fn parse(data: &[u8]) -> Result<Vec<Entry>, String> {
+ }
+ 
++/// One folder-tree layout for every version. The word at +4 is the folder count (not a version), +8 the file count.
++/// Folder records (32 bytes, root first) start at 0x10, or 0x14 when the magic byte is 2:
++/// `name u64, first file u64, first subfolder u64, files u32, subfolders u32`. File records (32 bytes) follow:
++/// `name u64, size u32, offset u32, compressed u32, mtime u32, stored size u64`, then the NUL terminated names.
+ fn parse_any(data: &[u8]) -> Result<Vec<Entry>, String> {
+-    if data.len() >= 0x34 && data[0] == 2 && &data[1..4] == b"KPX" {
+-        return parse_v2(data);
+-    }
+-    if data.len() < 0x30 || data[0] != 1 || &data[1..4] != b"KPX" {
++    if data.len() < 0x30 || (data[0] != 1 && data[0] != 2) || &data[1..4] != b"KPX" {
+         return Err("kpx: bad magic".into());
+     }
+-    match u32_at(data, 4)? {
+-        1 => {}
+-        0x41 => return parse_v64(data),
+-        other => return Err(format!("kpx: unknown version 0x{other:X}")),
++    let base = if data[0] == 2 { 0x14 } else { 0x10 };
++    let (folders, files) = (u32_at(data, 4)? as usize, u32_at(data, 8)? as usize);
++    let file_table = base + 32 * folders;
++    let names = file_table + 32 * files;
++    let mut out = Vec::with_capacity(files);
++    let mut seen = vec![false; folders];
++    let mut pending = vec![(0usize, String::new())];
++    while let Some((k, prefix)) = pending.pop() {
++        if k >= folders || seen[k] {
++            return Err(format!("kpx: bad folder link {k}"));
++        }
++        seen[k] = true;
++        let r = base + 32 * k;
++        let first = u64_at(data, r + 8)? as usize;
++        let sub = u64_at(data, r + 16)? as usize;
++        for i in first..first + u32_at(data, r + 24)? as usize {
++            if i >= files {
++                return Err(format!("kpx: bad file link {i}"));
++            }
++            let q = file_table + 32 * i;
++            out.push(Entry {
++                name: format!("{prefix}{}", cstr_at(data, names + u64_at(data, q)? as usize)?),
++                size: u32_at(data, q + 8)? as usize,
++                offset: u32_at(data, q + 12)? as usize,
++                compressed: u32_at(data, q + 16)? == 1,
++                compressed_size: u64_at(data, q + 24)? as usize,
++                lz4: false,
++            });
++        }
++        for j in sub..sub + u32_at(data, r + 28)? as usize {
++            let name = cstr_at(data, names + u64_at(data, base + 32 * j)? as usize)?;
++            pending.push((j, format!("{prefix}{name}/")));
++        }
+     }
+-    let count = u32_at(data, 8)? as usize;
+-    let names_start = 0x30 + 32 * count;
+-    let mut entries = Vec::with_capacity(count);
+-    for index in 0..count {
+-        let record = 0x30 + 32 * index;
+-        let name_offset = u32_at(data, record)? as usize;
+-        let name_begin = names_start + name_offset;
+-        let name_bytes = data
+-            .get(name_begin..)
+-            .ok_or("kpx: name offset out of range")?;
+-        let name_len = name_bytes
+-            .iter()
+-            .position(|&b| b == 0)
+-            .ok_or("kpx: unterminated name")?;
+-        entries.push(Entry {
+-            name: String::from_utf8_lossy(&name_bytes[..name_len]).into_owned(),
+-            size: u32_at(data, record + 8)? as usize,
+-            offset: u32_at(data, record + 12)? as usize,
+-            compressed: u32_at(data, record + 16)? == 1,
+-            compressed_size: u32_at(data, record + 24)? as usize,
+-            lz4: false,
+-        });
++    if out.len() != files {
++        return Err(format!("kpx: tree covers {} of {files} files", out.len()));
+     }
+-    Ok(entries)
++    Ok(out)
+ }
+ 
+diff --git a/abgtool/src/stm.rs b/abgtool/src/stm.rs
+index d8ca6da..f3a3992 100644
+--- a/abgtool/src/stm.rs
++++ b/abgtool/src/stm.rs
+@@ -145,4 +145,9 @@ pub struct Pvs {
+ }
+ 
++/// 1.8.7 tracks (container version 0x01010114) have no probe sets and use 32-bit pointers in every memory image.
++fn is_v14(d: &[u8]) -> bool {
++    u32_at(d, 4) == 0x0101_0114
++}
++
+ fn parse_pvs(d: &[u8], e: &Toc) -> Result<Pvs, String> {
+     let start = e.offset as usize;
+@@ -154,5 +159,5 @@ fn parse_pvs(d: &[u8], e: &Toc) -> Result<Pvs, String> {
+     let mut p = Pvs::default();
+     // InitialiseProbeSets: count, then per set: size, (align 16 from the stream position), skip size
+-    p.probe_sets = r.u32()?;
++    p.probe_sets = if is_v14(d) { 0 } else { r.u32()? };
+     for _ in 0..p.probe_sets {
+         let sz = r.u32()? as usize;
+@@ -271,4 +276,14 @@ fn parse_pvs(d: &[u8], e: &Toc) -> Result<Pvs, String> {
+     let bn = r.u32()? as usize;
+     for _ in 0..bn {
++        if is_v14(d) {
++            // 1.8.7: only the vertex flags and the runtime handle
++            let b = r.bytes(4)?;
++            p.material_refs.push(MaterialRef {
++                vertex_flags: u16_at(b, 0),
++                runtime: u16_at(b, 2),
++                textures: [0xFFFF; 4],
++            });
++            continue;
++        }
+         let b = r.bytes(12)?;
+         p.material_refs.push(MaterialRef {
+@@ -368,4 +383,7 @@ fn parse_section(d: &[u8], e: &Toc) -> Result<Section, String> {
+     }
+     let blk = &d[base..base + size];
++    if is_v14(d) {
++        return parse_section_v14(d, e, blk);
++    }
+     let ptr_model = u32_at(blk, 0) as usize;
+     let ptr_stream = u32_at(blk, 8) as usize;
+@@ -425,4 +443,50 @@ fn parse_section(d: &[u8], e: &Toc) -> Result<Section, String> {
+ }
+ 
++/// 1.8.7 section image: +0 u32 model, +4 u32 stream, +8 position[3], +0x14 alpha; model: +8 u32 submeshes, +0xC u32 count,
++/// +0x10 bbox centre, +0x1C half extents; submesh (0x18 bytes): +4 material, +8 vertex byte offset, +0xC u16 first triangle,
++/// +0x10 u32 triangle count; stream: u32 index count, vertex count, vertex bytes.
++fn parse_section_v14(d: &[u8], e: &Toc, blk: &[u8]) -> Result<Section, String> {
++    let bad = || format!("stm: section {} table out of range", e.name);
++    let (model, stream) = (u32_at(blk, 0) as usize, u32_at(blk, 4) as usize);
++    if model + 0x28 > blk.len() || stream + 12 > blk.len() {
++        return Err(bad());
++    }
++    let mut s = Section {
++        name: e.name.clone(),
++        kind: e.kind,
++        alpha: f32_at(blk, 0x14),
++        index_count: u32_at(blk, stream),
++        vertex_count: u32_at(blk, stream + 4),
++        vertex_bytes: u32_at(blk, stream + 8),
++        ..Default::default()
++    };
++    for k in 0..3 {
++        s.position[k] = f32_at(blk, 8 + 4 * k);
++        s.bbox_center[k] = f32_at(blk, model + 0x10 + 4 * k);
++        s.bbox_half[k] = f32_at(blk, model + 0x1c + 4 * k);
++    }
++    let (subs, nsub) = (u32_at(blk, model + 8) as usize, u32_at(blk, model + 0xc) as usize);
++    if subs + nsub * 0x18 > blk.len() {
++        return Err(bad());
++    }
++    for i in 0..nsub {
++        let r = subs + i * 0x18;
++        s.submeshes.push(SubMesh {
++            material: u32_at(blk, r + 4),
++            vertex_byte_offset: u32_at(blk, r + 8),
++            first_triangle: u16_at(blk, r + 0xc) as u32,
++            triangle_count: u32_at(blk, r + 0x10),
++        });
++    }
++    let (ib, vb) = (s.index_count as usize * 2, s.vertex_bytes as usize);
++    let sa = e.offset as usize + e.disk_size as usize;
++    if sa + ib + vb > d.len() {
++        return Err(format!("stm: section {} stream data past end of file", e.name));
++    }
++    s.indices = (0..s.index_count as usize).map(|i| u16_at(d, sa + 2 * i)).collect();
++    s.vertices = d[sa + ib..sa + ib + vb].to_vec();
++    Ok(s)
++}
++
+ pub fn sections(d: &[u8]) -> Result<Vec<Section>, String> {
+     let t = toc(d)?;
+@@ -696,18 +760,26 @@ fn parse_kd(d: &[u8], e: &Toc) -> Result<KdTree, String> {
+     }
+     let b = &d[base..base + size];
++    // 1.8.7: 4-byte pointers, so header, leaf entries, nodes and triangles are smaller
++    let v14 = is_v14(d);
++    let p = if v14 { 4 } else { 8 }; // pointer slot size
++    let (bb, tri_sz, node_sz, t_norm, t_user) = if v14 {
++        (0x10, 0x48, 8, 0x0c, 0x44)
++    } else {
++        (0x20, 0x58, 16, 0x18, 0x50)
++    };
+     let nodes_p = u32_at(b, 0) as usize;
+-    let leaves_p = u32_at(b, 8) as usize;
+-    let tris_p = u32_at(b, 0x10) as usize;
+-    let verts_p = u32_at(b, 0x18) as usize;
++    let leaves_p = u32_at(b, p) as usize;
++    let tris_p = u32_at(b, 2 * p) as usize;
++    let verts_p = u32_at(b, 3 * p) as usize;
+     let (nv, nt, nl, nn) = (
+-        u32_at(b, 0x38) as usize,
+-        u32_at(b, 0x3c) as usize,
+-        u32_at(b, 0x40) as usize,
+-        u32_at(b, 0x44) as usize,
++        u32_at(b, bb + 0x18) as usize,
++        u32_at(b, bb + 0x1c) as usize,
++        u32_at(b, bb + 0x20) as usize,
++        u32_at(b, bb + 0x24) as usize,
+     );
+     if verts_p + nv * 16 > size
+-        || tris_p + nt * 0x58 > size
+-        || leaves_p + nl * 8 > size
+-        || nodes_p + nn * 16 > size
++        || tris_p + nt * tri_sz > size
++        || leaves_p + nl * p > size
++        || nodes_p + nn * node_sz > size
+     {
+         return Err(format!("stm: kd {} tables out of range", e.name));
+@@ -718,6 +790,6 @@ fn parse_kd(d: &[u8], e: &Toc) -> Result<KdTree, String> {
+     };
+     for k in 0..3 {
+-        t.bbox_min[k] = f32_at(b, 0x20 + 4 * k);
+-        t.bbox_max[k] = f32_at(b, 0x2c + 4 * k);
++        t.bbox_min[k] = f32_at(b, bb + 4 * k);
++        t.bbox_max[k] = f32_at(b, bb + 0xc + 4 * k);
+     }
+     for i in 0..nv {
+@@ -729,8 +801,8 @@ fn parse_kd(d: &[u8], e: &Toc) -> Result<KdTree, String> {
+     }
+     for i in 0..nt {
+-        let o = tris_p + i * 0x58;
++        let o = tris_p + i * tri_sz;
+         let mut tri = CollisionTri::default();
+         for k in 0..3 {
+-            let p = u32_at(b, o + 8 * k) as usize;
++            let p = u32_at(b, o + p * k) as usize;
+             if p < verts_p || (p - verts_p) % 16 != 0 || (p - verts_p) / 16 >= nv {
+                 return Err(format!(
+@@ -743,25 +815,25 @@ fn parse_kd(d: &[u8], e: &Toc) -> Result<KdTree, String> {
+         }
+         tri.normal = [
+-            f32_at(b, o + 0x18),
+-            f32_at(b, o + 0x1c),
+-            f32_at(b, o + 0x20),
++            f32_at(b, o + t_norm),
++            f32_at(b, o + t_norm + 4),
++            f32_at(b, o + t_norm + 8),
+         ];
+-        tri.flags = u16_at(b, o + 0x24);
+-        tri.material = u16_at(b, o + 0x26);
+-        tri.user = u32_at(b, o + 0x50);
++        tri.flags = u16_at(b, o + t_norm + 0xc);
++        tri.material = u16_at(b, o + t_norm + 0xe);
++        tri.user = u32_at(b, o + t_user);
+         t.triangles.push(tri);
+     }
+     for i in 0..nl {
+-        let p = u32_at(b, leaves_p + i * 8) as usize;
+-        if p < tris_p || (p - tris_p) % 0x58 != 0 || (p - tris_p) / 0x58 >= nt {
++        let p = u32_at(b, leaves_p + i * p) as usize;
++        if p < tris_p || (p - tris_p) % tri_sz != 0 || (p - tris_p) / tri_sz >= nt {
+             return Err(format!("stm: kd {} leaf entry {i} 0x{p:X} invalid", e.name));
+         }
+-        t.leaf_triangles.push(((p - tris_p) / 0x58) as u32);
++        t.leaf_triangles.push(((p - tris_p) / tri_sz) as u32);
+     }
+     for i in 0..nn {
+-        let o = nodes_p + i * 16;
++        let o = nodes_p + i * node_sz;
+         t.nodes.push(KdNode {
+             value: f32_at(b, o),
+-            info: u32_at(b, o + 8),
++            info: u32_at(b, o + node_sz / 2),
+         });
+     }
+diff --git a/abgtool/src/xgm.rs b/abgtool/src/xgm.rs
+index 1eb3d66..f9cd4c4 100644
+--- a/abgtool/src/xgm.rs
++++ b/abgtool/src/xgm.rs
+@@ -282,7 +282,12 @@ pub fn parse(d: &[u8]) -> Result<Xgm, String> {
+         match id {
+             CHUNK_MESH_END => {
+-                if c.size == 8 {
+-                    cur += 1;
++                if c.size > 8 {
++                    let weights = chunks
++                        .iter()
++                        .filter(|w| w.id & 0xFFFF == 0x24 && w.offset < c.offset)
++                        .last();
++                    meshes.push((cur, parse_mesh_legacy(d, c, weights)?));
+                 }
++                cur += 1;
+             }
+             CHUNK_MESH => meshes.push((cur, parse_mesh(d, c, version)?)),
+@@ -879,4 +884,91 @@ fn parse_mesh_v6(d: &[u8], c: &Chunk, _version: u32) -> Result<Mesh, String> {
+ }
+ 
++/// 1.8.7 skinned character: a `TXGSModel` inside chunk 0x11 (separate arrays, offsets from the chunk start): u32 offsets of
++/// normals +0x20, indices +0x24, ranges +0x28, uvs +0x2C, range materials +0x34, colours +0x38; bbox +0x3C; positions +0x54.
++/// Weights are in the preceding chunk 0x24: u32, then per vertex 8 x f32 weight and 8 x u8 bone (0xFF = unused).
++fn parse_mesh_legacy(d: &[u8], c: &Chunk, weights: Option<&Chunk>) -> Result<Mesh, String> {
++    let at = c.offset;
++    let off = |k: usize| u32_at(d, at + k).map(|v| v as usize);
++    let (nrm, idx, sub, uv, col) = (off(0x20)?, off(0x24)?, off(0x28)?, off(0x2C)?, off(0x38)?);
++    let (tan, mats) = (off(0x30)?, off(0x34)?); // tangents: 0 when absent (only the two Senna characters have them)
++    let uv_end = if tan != 0 { tan } else { col };
++    if !(0x54 <= sub && sub <= idx && idx <= nrm && nrm <= uv && uv <= col && col <= c.size) {
++        return Err("xgm: legacy model tables out of order".into());
++    }
++    let n = (sub - 0x54) / 12;
++    if uv - nrm != n * 12 || uv_end.wrapping_sub(uv) != n * 8 || (tan != 0 && col.wrapping_sub(tan) != n * 12) || c.size - col != n * 4 {
++        return Err("xgm: legacy model tables disagree on the vertex count".into());
++    }
++    let mut m = Mesh {
++        stride: 36,
++        radius: f32_at(d, at + 8)?,
++        uv_scale: [1.0; 2],
++        ..Default::default()
++    };
++    for k in 0..3 {
++        m.bbox_min[k] = f32_at(d, at + 0x3C + 4 * k)?;
++        m.bbox_max[k] = f32_at(d, at + 0x48 + 4 * k)?;
++    }
++    let v3 = |o: usize| -> Result<[f32; 3], String> { Ok([f32_at(d, o)?, f32_at(d, o + 4)?, f32_at(d, o + 8)?]) };
++    for i in 0..n {
++        m.positions.push(v3(at + 0x54 + 12 * i)?);
++        m.normals.push(v3(at + nrm + 12 * i)?);
++        m.uvs.push([f32_at(d, at + uv + 8 * i)?, f32_at(d, at + uv + 8 * i + 4)?]);
++        if tan != 0 {
++            let t = v3(at + tan + 12 * i)?;
++            m.tangents.push([t[0], t[1], t[2], 1.0]);
++        }
++        let q = at + col + 4 * i;
++        m.colors.push([d[q], d[q + 1], d[q + 2], d[q + 3]]);
++    }
++    for i in 0..(nrm - idx) / 6 * 3 {
++        m.indices.push(u16_at(d, at + idx + 2 * i)?);
++    }
++    // ranges: 12 byte records with the triangle count at +6; one u16 material index per range
++    let mut first = 0u32;
++    for i in 0..u16_at(d, at + 0x10)? as usize {
++        let tris = u16_at(d, at + sub + 12 * i + 6)? as u32;
++        m.submeshes.push(SubMesh {
++            material: Some(u16_at(d, at + mats + 2 * i)? as usize),
++            tri_count: tris,
++            first_index: first,
++            vertex_count: n as u16,
++            skin_tag: 0xFFFF_FFFF,
++            ..Default::default()
++        });
++        first += 3 * tris;
++    }
++    if first as usize != m.indices.len() {
++        return Err(format!("xgm: legacy ranges cover {first} of {} indices", m.indices.len()));
++    }
++    if let Some(w) = weights {
++        if w.size != 12 + 40 * n {
++            return Err("xgm: weight chunk does not match the vertex count".into());
++        }
++        let mut bones = 0u32;
++        for i in 0..n {
++            let r = w.offset + 12 + 40 * i;
++            let (mut b, mut f, mut used) = ([0u8; 8], [0.0f32; 8], 0u8);
++            for k in 0..8 {
++                f[k] = f32_at(d, r + 4 * k)?;
++                if f[k] > 0.0 {
++                    b[k] = d[r + 32 + k];
++                    bones = bones.max(b[k] as u32 + 1);
++                    used = k as u8 + 1;
++                }
++            }
++            m.bone_indices.push(b);
++            m.bone_weights.push(f);
++            m.influences.push(used);
++        }
++        m.skin = Some(SkinInfo {
++            num_bones: bones,
++            skinned_vertices: n as u32,
++            ..Default::default()
++        });
++    }
++    Ok(m)
++}
++
+ /// 1.0.1 mesh block (platform id 1): bbox +0x14 / +0x20, vertex bytes +0x2C, index bytes +0x30, stride +0x40,
+ /// vertex data then u16 triangle indices at the end of the chunk.
+@@ -930,4 +1022,22 @@ fn parse_mesh_v1(d: &[u8], c: &Chunk) -> Result<Mesh, String> {
+         mesh.indices.push(u16::from_le_bytes([d[at], d[at + 1]]));
+     }
++    // several materials: at +0x38 their number, at +0x3C where the table is: {u16 0, u16 material, u32 ranges, u32 where}, range = {u32 4, u32 indices, u32 first byte}
++    let b = at; // counted from the start of the chunk
++    let (n, table) = (u32_at(d, at + 0x38)? as usize, u32_at(d, at + 0x3C)? as usize);
++    if (1..=64).contains(&n) && b + table + 12 * n <= end {
++        let mut subs = Vec::new();
++        for i in 0..n {
++            let r = b + table + 12 * i;
++            let (mat, count, off) = (u16_at(d, r + 2)?, u32_at(d, r + 4)? as usize, u32_at(d, r + 8)? as usize);
++            if count > 64 || b + off + 12 * count > end { subs.clear(); break; }
++            for q in 0..count {
++                let e = b + off + 12 * q;
++                let (kind, num, first) = (u32_at(d, e)?, u32_at(d, e + 4)?, u32_at(d, e + 8)?);
++                if kind != 4 || (first + 2 * num) as usize > index_bytes { subs.clear(); break; }
++                subs.push(SubMesh { flags: 0, material: Some(mat as usize), tri_count: num / 3, first_index: first / 2, first_vertex: 0, vertex_count: mesh.positions.len() as u16, skin_tag: 0 });
++            }
++        }
++        if subs.iter().map(|s| s.tri_count as usize * 3).sum::<usize>() == mesh.indices.len() { mesh.submeshes = subs; }
++    }
+     Ok(mesh)
+ }
+diff --git a/abgtool/src/xgt.rs b/abgtool/src/xgt.rs
+index fd68884..0781ae5 100644
+--- a/abgtool/src/xgt.rs
++++ b/abgtool/src/xgt.rs
+@@ -361,4 +361,21 @@ pub fn decode_rgba(x: &Xgt, swizzle: Swizzle) -> Result<Vec<u8>, String> {
+             }
+         }
++        0x01 => {
++            // 1.8.7: 16-bit R5G5B5A1 (lens flares and glares; black is stored as 0x0001, the opacity bit)
++            let src = x
++                .payload
++                .get(..pixels * 2)
++                .ok_or("xgt: short 565 payload")?;
++            for (i, t) in src.chunks_exact(2).enumerate() {
++                let v = u16::from_le_bytes([t[0], t[1]]) as u32;
++                let (r, g, b, a) = (v >> 11, (v >> 6) & 31, (v >> 1) & 31, v & 1);
++                rgba[i * 4..i * 4 + 4].copy_from_slice(&[
++                    (r * 255 / 31) as u8,
++                    (g * 255 / 31) as u8,
++                    (b * 255 / 31) as u8,
++                    (a * 255) as u8,
++                ]);
++            }
++        }
+         0x03 => {
+             let src = x
+diff --git a/abgtool/src/xox.rs b/abgtool/src/xox.rs
+index 7a507b1..48d4e13 100644
+--- a/abgtool/src/xox.rs
++++ b/abgtool/src/xox.rs
+@@ -224,5 +224,6 @@ fn decode_v2(strings: &[String], document: &[u8]) -> Result<String, String> {
+             .iter()
+             .zip(&used[i..])
+-            .all(|(s, u)| *u || s.trim_end().ends_with("-->"))
++            // 1.8.7 also has stray text between elements ("210\r\n"), which no element refers to either
++            .all(|(s, u)| *u || s.trim_end().ends_with("-->") || s.contains('\n'))
+         {
+             return Err(format!("xox2: string #{i} {:?} is never used", strings[i]));

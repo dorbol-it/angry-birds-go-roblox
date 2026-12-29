@@ -1,0 +1,4 @@
+// The 1.8.7 surface table, straight from libABK.so: node dump_physmat.js
+const m = require('./armdis.js'), base = 0x15e790 + 8 + 0x88941c, rd = a => m.u(m.off(a)), f = v => m.f32(v);
+const nm = a => { const n = m.by.get(a); return n || (a ? '0x' + a.toString(16) : '0'); };
+for (let i = 0; i < 40; i++) { const e = base + 24 * i, w = Array.from({ length: 6 }, (_, k) => rd(e + 4 * k)); if (m.off(w[0]) < 0) { console.log(i + 1, 'end', w.map(x => x.toString(16)).join(' ')); break; } const row = Array.from({ length: 11 }, (_, k) => f(rd(w[0] + 4 * k)) ), p2 = m.off(w[1]) >= 0 ? Array.from({ length: 6 }, (_, k) => { const v = rd(w[1] + 4 * k); return v > 255 ? f(v) : v; }) : w[1]; console.log(String(i + 1).padStart(2), nm(w[0]).slice(0, 26).padEnd(26), row.join(' '), '|', JSON.stringify(p2), w.slice(2).map(x => x > 1e6 ? 'x' + x.toString(16) : x).join(' ')); }
