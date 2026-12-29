@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 – December 2026
+
+- The shop is free: one click gives a kart offer, the coin doubler or gems. Game passes, products and everything else that asked for Robux is gone.
+- `Data/Store` is part of the repository; its template is no longer needed.
+
 ## 1.0.0 – December 2026
 
 First public version.

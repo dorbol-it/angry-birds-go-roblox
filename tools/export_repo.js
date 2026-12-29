@@ -13,25 +13,21 @@ const walk = d => fs.readdirSync(ROOT + d, { withFileTypes: true }).flatMap(e =>
 if (fs.existsSync(OUT)) for (const n of fs.readdirSync(OUT)) if (n !== '.git') fs.rmSync(OUT + n, { recursive: true })
 
 // ---- plain values and positions (weights, prices, volumes, cameras, lamps, where a picture lies on its sheet). What is written or designed stays out: texts, stories, events, effects, animations, shapes, layouts
-const VALUES = ['Bodywork', 'Bosses', 'Challenges', 'Clouds', 'Glyphs', 'JengaTowers', 'Karts', 'Lights', 'Look', 'MenuPoints', 'Moving', 'PhotoPoints', 'Progression', 'Scoring', 'Shadows', 'Shaking', 'Sounds', 'Sprites', 'Surfaces', 'Tweakables']
+const VALUES = ['Bodywork', 'Bosses', 'Challenges', 'Clouds', 'Glyphs', 'JengaTowers', 'Karts', 'Lights', 'Look', 'MenuPoints', 'Moving', 'PhotoPoints', 'Progression', 'Scoring', 'Shadows', 'Shaking', 'Sounds', 'Sprites', 'Store', 'Surfaces', 'Tweakables']
 for (const n of VALUES) {
   let t = read(`roblox/src/ABG/Data/${n}.luau`)
   if (n === 'Challenges') t = '-- The sentences of the game are left out here (text = ""); tools/gen_challenges.js writes them from your own copy.\n' + t.replace(/\btext = "(?:[^"\\]|\\.)*"/g, 'text = ""')
   if (n === 'Sounds') t = t.replace(/S\.Ids = \{[^}]*\}/, m => m.replace(/= \d{9,}/g, '= 0'))
-  put(`roblox/src/ABG/Data/${n}.luau`, t)
+  put(`roblox/src/ABG/Data/${n}.luau`, n === 'Store' ? plain(t) : t)
 }
 // ---- the game: everything else but Data and Models, which are made from the original files
 for (const f of walk('roblox/src')) {
   if (/\/(Data|Models)\//.test(f)) continue
   let t = noIds(read(f))
-  if (f.endsWith('ProgressServer.server.luau')) {
-    t = must(t, "-- the user's wish: the maker's purse is never empty and all birds are theirs.", '-- Test aid: a purse that is never empty and all birds, for the players in this list ([UserId] = true).')
-    t = t.replace(/local ENDLESS, FULL = \{\[\d+\] = true\}/, 'local ENDLESS, FULL = {} :: {[number]: boolean}')
-  }
   put(f, plain(t))
 }
 // ---- templates: the lists of uploaded pictures and places, with 0 instead of our numbers
-for (const n of ['Images', 'FxTextures', 'LookTextures', 'Places', 'Store']) {
+for (const n of ['Images', 'FxTextures', 'LookTextures', 'Places']) {
   const t = noIds(read(`roblox/src/ABG/Data/${n}.luau`)).replace(/\b\d{10}\b/g, '0').split('\n').filter(l => !/^--/.test(l)).join('\n')
   put(`roblox/templates/${n}.luau`, `-- Template: put your own numbers here and save it as roblox/src/ABG/Data/${n}.luau\n` + t)
 }

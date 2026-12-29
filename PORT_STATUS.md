@@ -15,6 +15,7 @@ State of December 2026, compared with Angry Birds Go! 1.8.7. "Tested" means seen
 
 - **Multiplayer** replaces Party Mode. It is made for Roblox: matchmaking for 3 to 8 players, bots, one against one, leaderboard.
 - **No** advertising, social networks, Rovio account, weekly tournament or tilt steering.
+- **Nothing costs real money.** Everything in the shop (karts, gems, the coin doubler) is free with one click.
 - **Cupcakes** (energy) are switched off; racing is free. `Progress.Cupcakes = true` brings them back.
 - Jenga is open to every player. The champion of a track can be raced after the other events of that track.
 - Opponents on the sky tracks get a little help in the air, otherwise they fall far too often here.

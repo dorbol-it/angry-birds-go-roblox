@@ -1,6 +1,6 @@
 {
   "name": "angry-birds-go-roblox",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Unofficial port of Angry Birds Go! 1.8.7 to Roblox: game code in Luau and converters for your own copy of the game",
   "repository": { "type": "git", "url": "git+https://github.com/dorbol-it/angry-birds-go-roblox.git" },

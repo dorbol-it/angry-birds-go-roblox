@@ -48,7 +48,7 @@ In the code, comments name the original class or function a rule was read from; 
 | Saving | RECREATED | Roblox data stores |
 | Pictures of the power button | V29 | |
 | Multiplayer | RECREATED | screens in the original's look; prizes follow the original formula for winnings |
-| Shop | RECREATED | the offers are V18, paying goes through Roblox |
+| Shop | RECREATED | the offers are V18; the original sold them for real money, here everything is free |
 
 ## Picture and sound
 

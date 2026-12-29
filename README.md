@@ -62,8 +62,9 @@ Playable from the start screen to the last world.
 | Menus, progress, saving | ✅ | daily event, code entry and Telepod karts open, but do nothing |
 | Effects, scenery, sound | ✅ | two trains and a few moving parts are missing |
 | Multiplayer | 🟡 | works in Studio with several test players, not tested with a crowd |
+| Shop | ✅ | everything in it is free, no Robux or other real money |
 | Energy ("cupcakes") | ⏸️ | built, switched off: racing is free |
-| Ads, social networks, accounts, weekly tournament | ❌ | left out on purpose |
+| Real-money purchases, ads, social networks, accounts, weekly tournament | ❌ | left out on purpose |
 
 The full list of differences is in [PORT_STATUS.md](PORT_STATUS.md), the origin of every part in [docs/PROVENANCE.md](docs/PROVENANCE.md).
 

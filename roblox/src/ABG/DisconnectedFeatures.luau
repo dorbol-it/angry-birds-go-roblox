@@ -1,4 +1,4 @@
--- Everything of 1.8.7 that would reach outside the game (the shop works since 2026-12-29, see Data.Store): codes, online races, Telepods. The screens look and open like the
+-- Everything of 1.8.7 that would reach outside the game (the shop gives everything away for free, see Data.Store): codes, online races, Telepods. The screens look and open like the
 -- original, but their last step ends here: nothing is paid, sent or granted. What to do with each is our decision (see PORT_STATUS.md).
 local D = {}
 

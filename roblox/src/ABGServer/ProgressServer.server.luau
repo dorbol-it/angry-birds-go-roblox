@@ -12,7 +12,7 @@ local states, changed, readable, last = {}, {}, {}, {}
 local okScores, scores = pcall(function() return DataStoreService:GetOrderedDataStore("Scores1") end) -- all players' points: points x 1000 + how much of the events is done in %
 if not okScores then scores = nil end
 local written = {}
--- Test aid: a purse that is never empty and all birds, for the players in this list ([UserId] = true). What they really own is kept in state.purse: without this entry it comes back
+-- a test aid, for nobody now: a purse that is never empty and all birds. What such a player really owns is kept in state.purse: without his entry it comes back
 local ENDLESS, FULL = {} :: {[number]: boolean}, 999999
 local BIRDS = {"red", "black", "pink", "big_red", "king_pig", "blue", "moustache_pig", "white", "orange", "helmet_pig", "yellow", "green"}
 local function fill(player: Player)
@@ -61,69 +61,10 @@ local function save(player: Player): boolean -- whether it is saved now
 	return done
 end
 
--- ---- the shop: what is paid with Robux
-local MarketplaceService = game:GetService("MarketplaceService")
-local Store = require(ReplicatedStorage.ABG:WaitForChild("Data"):WaitForChild("Store"))
-local bought = Instance.new("RemoteEvent") -- tells the client what has arrived
-bought.Name = "Bought"
-bought.Parent = ReplicatedStorage
-local PASSES, PRODUCTS = {}, {}
-for _, list in {Store.Offers, Store.Gems} do
-	for _, o in list do if o.Pass then PASSES[o.Pass] = o else PRODUCTS[o.Product] = o end end
-end
-local function ready(player: Player)
-	local waited = 0
-	while not states[player] and player.Parent and waited < 20 do waited += task.wait(0.1) end
-	return states[player]
-end
-local function handOut(player: Player, o, more: boolean?)
-	local s = ready(player)
-	local news = s and Progress.Pass(s, o)
-	if not news then return end
-	fill(player)
-	changed[player] = true
-	bought:FireClient(player, news)
-	if not more then save(player) end -- not saved: the pass is still owned and is found again at the next visit
-end
-local function owns(player: Player, id: number): boolean
-	for try = 1, 3 do
-		local ok, yes = pcall(function() return MarketplaceService:UserOwnsGamePassAsync(player.UserId, id) end)
-		if ok then return yes end
-		task.wait(try)
-	end
-	return false
-end
--- passes that were bought outside the game, or whose hand-out was not saved
-local function passes(player: Player)
-	if player.UserId < 0 then return end
-	local left = 0
-	for id, o in PASSES do
-		local s = states[player]
-		if not s or (s.bought and s.bought[o.Word]) then continue end
-		left += 1
-		task.spawn(function()
-			if owns(player, id) then handOut(player, o, true) end
-			left -= 1
-			if left == 0 then save(player) end
-		end)
-	end
-end
-MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, id, paid)
-	local o = PASSES[id]
-	if o and (paid or owns(player, id)) then handOut(player, o) end
-end)
--- Roblox asks again (also at a later visit) until the answer is "granted"; it only is when the gems are saved together with the number of the receipt
-MarketplaceService.ProcessReceipt = function(info)
-	local wait_ = Enum.ProductPurchaseDecision.NotProcessedYet
-	local player, o = Players:GetPlayerByUserId(info.PlayerId), PRODUCTS[info.ProductId]
-	if not player or not o then return wait_ end
-	local s = ready(player)
-	if not s or not readable[player] then return wait_ end
-	local news = Progress.Receipt(s, info.PurchaseId, o)
-	fill(player)
-	if news then bought:FireClient(player, news) end
-	changed[player] = true
-	return if save(player) then Enum.ProductPurchaseDecision.PurchaseGranted else wait_
+-- what the shop holds, by name (all of it free)
+local SHOP = {}
+for _, list in require(ReplicatedStorage.ABG:WaitForChild("Data"):WaitForChild("Store")) do
+	for _, o in list do SHOP[o.Word] = o end
 end
 
 -- the five best of the whole game, or of the player's Roblox friends who play it; the player always, too
@@ -179,7 +120,6 @@ local function load(player: Player)
 		fill(player)
 		show(player)
 		if readable[player] then task.spawn(rank, player) end
-		task.spawn(passes, player)
 	end
 end
 Players.PlayerAdded:Connect(load)
@@ -209,6 +149,11 @@ local racing = {} -- the event a player has paid his cupcake for
 local DO = {
 	get = function() return true end,
 	buyKart = function(s, _, id) if type(id) ~= "string" then return false end return Progress.BuyKart(s, id) end,
+	shop = function(s, _, word) -- gives what has arrived
+		local o = type(word) == "string" and SHOP[word]
+		local news = o and Progress.Take(s, o)
+		return news ~= nil and news ~= false, news
+	end,
 	upgrade = function(s, _, id, stat) if type(id) ~= "string" or not Progress.Karts[id] or not whole(stat) or stat < 1 or stat > 4 then return false end return Progress.Upgrade(s, id, stat) end,
 	kart = function(s, _, id)
 		if type(id) ~= "string" or not s.karts[id] then return false end
@@ -309,7 +254,7 @@ ask.OnServerInvoke = function(player, what, ...)
 	if worked and what ~= "get" and what ~= "board" then changed[player] = true end
 	if worked and states[player] and (what == "finish" or what == "reset" or what == "done") then show(player) end
 	-- Roblox wants 6 s between two saves of one player; what is left out here is saved with the next round, or on leaving
-	if (what == "finish" or what == "buyKart") and os.clock() - (last[player] or 0) > 7 then task.spawn(save, player) end
+	if (what == "finish" or what == "buyKart" or what == "shop") and os.clock() - (last[player] or 0) > 7 then task.spawn(save, player) end
 	return worked, answer, states[player], os.time()
 end
 ask.Parent = ReplicatedStorage

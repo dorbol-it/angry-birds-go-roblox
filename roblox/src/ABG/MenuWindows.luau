@@ -208,24 +208,10 @@ function Menu:Credits()
 	end
 end
 
--- What is for sale and its numbers on Roblox: Data.Store. The price comes from Roblox itself, so that it is always the one that is paid
-local MarketplaceService = game:GetService("MarketplaceService")
+-- What the shop gives away: Data.Store
 local Store = require(script.Parent.Data.Store)
-local prices, asked = {}, false
-local function askPrices(done)
-	if asked then return end
-	asked = true
-	for _, list in {Store.Offers, Store.Gems} do
-		for _, o in list do
-			task.spawn(function()
-				local ok, info = pcall(function() return MarketplaceService:GetProductInfoAsync(o.Pass or o.Product, if o.Pass then Enum.InfoType.GamePass else Enum.InfoType.Product) end)
-				if ok and info and info.PriceInRobux then prices[o.Word] = info.PriceInRobux done() end
-			end)
-		end
-	end
-end
 local function big(n: number): string return "+" .. string.gsub(tostring(n), "^(%d+)(%d%d%d)$", "%1,%2") end
--- something bought has arrived (ProgressServer): the windows of the original, ours is what stands in them for gems and karts
+-- something from the shop has arrived: the windows of the original, ours is what stands in them for gems and karts
 function Menu:Bought(n)
 	local ok = {button_confirm = function() end}
 	if n.kind == "doubler" then self.notes:Open("doubler", {set = {NOTIFICATION_COIN_DBLR_MESSAGE = {y = 0.078}}, click = ok}) -- ours: a little higher, clear of the button
@@ -255,13 +241,14 @@ function Menu:OpenShop(gems: boolean?)
 		s:Add({id = "more" .. i, text = "", x = x - 0.0746, y = -0.04, k = 0.0444, c = 0xe4f7ff, z = 0.03}, 304 + 10 * i)
 		s:Add({id = "buy" .. i, s = "button_0_green_small", x = x, y = 0.1652, w = 0.2721, h = 0.1097, z = 0.03, shade = true}, 306 + 10 * i)
 		s:Add({id = "word" .. i, text = Words.IAP_BUY_KART, x = x, y = 0.1652, k = 0.054, z = 0.03}, 307 + 10 * i)
-		s:Add({id = "robux" .. i, image = "rbxasset://textures/ui/common/robux.png", x = x, y = 0.1652, w = 0.036, h = 0.036, z = 0.03}, 307 + 10 * i)
-		s:Add({id = "cost" .. i, text = "", x = x, y = 0.1652, k = 0.054, z = 0.03}, 307 + 10 * i)
-		s:Click("buy" .. i, {"word" .. i, "robux" .. i, "cost" .. i}, function()
+		local waiting = false
+		s:Click("buy" .. i, {"word" .. i}, function()
 			local o = (if tab == 1 then Store.Offers else Store.Gems)[page * 4 + i]
-			local me = game:GetService("Players").LocalPlayer
-			if not o or (self.state.bought and self.state.bought[o.Word]) then return end
-			if o.Pass then MarketplaceService:PromptGamePassPurchase(me, o.Pass) else MarketplaceService:PromptProductPurchase(me, o.Product) end
+			if waiting or not o or (self.state.bought and self.state.bought[o.Word]) then return end
+			waiting = true
+			local worked, news = self:Ask("shop", o.Word)
+			waiting = false
+			if worked then self:Bought(news) end
 		end)
 	end
 	local shown -- the state the cards were made for
@@ -283,16 +270,8 @@ function Menu:OpenShop(gems: boolean?)
 				s:Set("name" .. i, {text = Words[q.Word]})
 				s:Set("many" .. i, {text = if q.Coins then big(q.Coins) elseif q.Gems then big(q.Gems) else "", c = if tab == 1 then Color3.fromHex("ffe580") else Color3.fromHex("e4f7ff")})
 				s:Set("more" .. i, {text = if tab == 1 then big(q.Gems) else ""})
-				-- "Buy", the sign of Robux and the price share the button; a longer price makes all three smaller
 				local own = self.state.bought and self.state.bought[q.Word]
-				local x, cost, word = -0.4931 + (i - 1) * 0.3287, tostring(prices[q.Word] or q.Robux), if own then "Owned" else Words.IAP_BUY_KART
-				local size = 0.054
-				local w1, w2 = Ui.TextWidth(word, size), Ui.TextWidth(cost, size)
-				local all = if own then w1 else w1 + 0.022 + 0.036 + 0.008 + w2
-				local f = math.min(0.225 / all, 1)
-				s:Set("word" .. i, {text = word, k = size * f, x = x - (all - w1) / 2 * f})
-				s:Set("robux" .. i, {show = not own, w = 0.036 * f, h = 0.036 * f, x = x + (w1 + 0.022 + 0.018 - all / 2) * f})
-				s:Set("cost" .. i, {show = not own, text = cost, k = size * f, x = x + (all - w2) / 2 * f})
+				s:Set("word" .. i, {text = if own then "Owned" else Words.FREE})
 				s:Set("buy" .. i, {c = if own then 0x9a9a9a else 0xffffff})
 			end
 		end
@@ -329,7 +308,6 @@ function Menu:OpenShop(gems: boolean?)
 		Ui.Place(paper, W / 2 - (inner / 2 + 0.03) * k * H, H / 2 + s.oy * H - 0.24 * k * H, (inner + 0.06) * k * H, 0.48 * k * H)
 	end
 	fill()
-	askPrices(function() if w.root.Parent then fill() end end)
 end
 
 return Menu

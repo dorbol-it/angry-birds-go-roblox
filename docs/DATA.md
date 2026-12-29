@@ -1,6 +1,6 @@
 # Data modules and where they come from
 
-The modules in `roblox/src/ABG/Data` and `roblox/src/ABG/Models` are generated from the original game. Nobody edits them by hand: change the generator instead.
+The modules in `roblox/src/ABG/Data` and `roblox/src/ABG/Models` are generated from the original game. Except for `Store`, nobody edits them by hand: change the generator instead.
 
 ## In the repository
 
@@ -19,6 +19,7 @@ Tables of plain values and positions.
 | `Shadows` | `gen_shadows.js` | size of the karts' shadows |
 | `Moving` | `abgtool-extras: export ... moving` | places and phases of crowds, ropes and signs |
 | `Clouds`, `Shaking`, `MenuPoints`, `PhotoPoints`, `JengaTowers` | `gen_tables.js` | clouds; water and cloth; cameras of the menus; places for photos; the towers of Jenga |
+| `Store` | by hand | what is in each thing of the shop; everything is free |
 | `Glyphs`, `Sprites` | `sheets.js` | where each letter and picture lies on its sheet (the sheets themselves are not included) |
 
 ## Made from your own copy
@@ -43,7 +44,6 @@ Templates are in `roblox/templates`; [SETUP.md](SETUP.md) explains them.
 |---|---|
 | `Images`, `FxTextures`, `LookTextures` | numbers of your uploaded pictures |
 | `Places` | your two places, for multiplayer |
-| `Store` | your game passes and products, if you want a shop |
 
 ## Units
 

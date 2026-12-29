@@ -1137,10 +1137,6 @@ end)
 if STUDIO then RunService.Heartbeat:Connect(function(dt) if os.clock() - drawn > 1 then frame(dt) end end) end -- see viewSize
 Sound.Load()
 front:Ask("get")
-ReplicatedStorage:WaitForChild("Bought").OnClientEvent:Connect(function(news) -- paid with Robux and handed out by the server
-	front:Ask("get")
-	front:Bought(news)
-end)
 front:Go("landing")
 do
 	local own, soon = {}, {} -- the karts the player drives, then the others of the worlds he can reach

@@ -133,17 +133,21 @@ function Progress.BuyKart(state, id: string): (boolean, string?)
 	return true
 end
 
--- ---- bought with Robux (Data.Store; ProgressServer makes sure that it was paid)
--- the purse of the maker is filled up again and again; what is bought goes into the real one behind it, too
+-- ---- the shop (Data.Store): everything in it is free
+-- where a purse is filled up again and again (ProgressServer: ENDLESS), it goes into the real one behind it, too
 local function gain(state, coins: number, gems: number)
 	for _, purse in {state, state.purse} do
 		purse.coins += coins
 		purse.gems += gems
 	end
 end
--- a game pass, once for ever. Gives what to tell the player, nothing when it was handed out before.
+-- takes a thing out of the shop. Gives what to tell the player, nothing when it is there only once and he has it.
 -- Ours (DERIVED): whoever has the kart already gets its price in gems instead
-function Progress.Pass(state, o)
+function Progress.Take(state, o)
+	if not o.Kart and not o.Doubler then
+		gain(state, 0, o.Gems)
+		return {kind = "gems", word = o.Word, gems = o.Gems}
+	end
 	state.bought = state.bought or {}
 	if state.bought[o.Word] then return nil end
 	state.bought[o.Word] = true
@@ -160,16 +164,6 @@ function Progress.Pass(state, o)
 	gain(state, o.Coins, gems)
 	return {kind = "offer", word = o.Word, pic = o.Pic, had = had, coins = o.Coins, gems = gems}
 end
--- a pack of gems; every receipt counts once
-function Progress.Receipt(state, receipt: string, o)
-	state.receipts = state.receipts or {}
-	if table.find(state.receipts, receipt) then return nil end
-	table.insert(state.receipts, receipt)
-	if #state.receipts > 100 then table.remove(state.receipts, 1) end
-	gain(state, 0, o.Gems)
-	return {kind = "gems", word = o.Word, gems = o.Gems}
-end
-
 -- Returns true and, when that was the last step, the kart it has turned into (CKartStatsPanel::LevelUpKart)
 function Progress.Upgrade(state, id: string, stat: number): (boolean, string?)
 	local price = Progress.UpgradePrice(state, id, stat)

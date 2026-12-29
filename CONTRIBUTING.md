@@ -8,7 +8,7 @@ Thank you for looking into this. Bug reports, corrections and better readings of
 2. **The original decides.** Before changing how something behaves, look in the data and code of 1.8.7. Most of what feels wrong turns out to be a rule that was read wrongly or left out, not a value to be tuned.
 3. **Say where it comes from.** Name the original function or file in a comment (`-- CRaceAI::CalcTargetSpeed`). Mark what is not original with `DERIVED`, `RECREATED` or "ours", and add it to [docs/PROVENANCE.md](docs/PROVENANCE.md).
 4. **Do not edit generated files.** Everything in `roblox/src/ABG/Data` is made by a script. Change the script.
-5. **No numbers of your own account.** Uploaded assets, places, passes and keys stay on your side; `roblox/templates` shows where they go.
+5. **No numbers of your own account.** Uploaded assets, places and keys stay on your side; `roblox/templates` shows where they go.
 
 ## Reporting a bug
 

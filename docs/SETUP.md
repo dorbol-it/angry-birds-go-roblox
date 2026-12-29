@@ -29,7 +29,6 @@ Copy the lists from `roblox/templates` to `roblox/src/ABG/Data` and fill them in
 | `FxTextures` | pictures of the effects |
 | `LookTextures` | six sides of every sky, dark edges, speed lines, flares, tyre marks |
 | `Places` | the two places, only for multiplayer |
-| `Store` | game passes and products, only for a shop |
 
 Three more places hold numbers: `MenuScene.luau` (sky and sea behind the menus), `ABGFirst/Splash.client.luau` (title picture), and `roblox/sound/ids.json`, from which `node tools/gen_sounds.js` writes `Data/Sounds`.
 
